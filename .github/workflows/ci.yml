@@ -1,0 +1,46 @@
+name: Qavah CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  dart-and-flutter-checks:
+    name: Format, Analyze & Test
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Check formatting across workspace
+        run: dart format --output=none --set-exit-if-changed packages/qavah_core apps/mobile apps/admin
+
+      - name: Analyze & test packages/qavah_core
+        working-directory: packages/qavah_core
+        run: |
+          dart pub get
+          dart analyze --fatal-infos
+          dart test
+
+      - name: Analyze & test apps/mobile
+        working-directory: apps/mobile
+        run: |
+          flutter pub get
+          flutter analyze
+          flutter test
+
+      - name: Analyze & test apps/admin
+        working-directory: apps/admin
+        run: |
+          flutter pub get
+          flutter analyze
+          flutter test

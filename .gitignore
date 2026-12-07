@@ -1,0 +1,71 @@
+# ==============================================================================
+# Qavah Monorepo — .gitignore
+# ==============================================================================
+
+# --- Secrets & Credentials (NEVER commit) ---
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+*.p12
+*.pem
+key.properties
+*service-account*.json
+*firebase-adminsdk*.json
+google-services.json
+GoogleService-Info.plist
+**/firebase_options.dart
+**/firebase_options_*.dart
+
+# --- Local Pre-Project Reference Materials (kept locally, excluded from repo) ---
+/Qavah UX/
+/stitch_qavah_mobile_ux_design.zip
+/Qavah.docx
+/DEVELOPER_HANDOVER.md
+
+# --- Flutter / Dart ---
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+.pub/
+**/build/
+**/coverage/
+*.iml
+*.ipr
+*.iws
+.metadata
+
+# --- Android / Gradle ---
+**/.gradle/
+**/local.properties
+**/captures/
+**/gradlew.bat.bak
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+
+# --- Node.js / Firebase Cloud Functions ---
+**/node_modules/
+functions/lib/
+.firebase/
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+pubsub-debug.log
+
+# --- IDEs & Editors ---
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# --- OS Artifacts ---
+.DS_Store
+Thumbs.db
+desktop.ini
