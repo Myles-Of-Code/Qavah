@@ -2,6 +2,7 @@
 library;
 
 export 'src/app_environment.dart';
+export 'src/domain/admin_models.dart';
 export 'src/domain/backup_archive.dart';
 export 'src/domain/fasting_plan_engine.dart';
 export 'src/domain/mood_word_catalog.dart';

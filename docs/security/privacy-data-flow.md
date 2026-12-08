@@ -29,3 +29,10 @@ This document records where each category of personal spiritual data lives, when
 2. **Import / Restore Backup (`PersonalDataService.importFromJson`):** Validates archive schema and structure before idempotently upserting (`insertOnConflictUpdate`) records scoped strictly to the signed-in user's ID inside a single SQLite transaction.
 3. **Delete Local Device Data:** Available in Settings with confirmation dialog; purges all tables in local `QavahDatabase` (`clearAllLocalData`).
 4. **Delete Account:** Available in Settings with confirmation dialog; clears local Drift data, calls `deleteUserAccountData` Cloud Function (with owner-doc fallback on Spark tier), deletes the Firebase Auth account (prompting re-authentication if Firebase enforces `requires-recent-login`), and signs out cleanly.
+
+## 4. Administrative Access Boundaries & Immutable Governance (Phase 7)
+
+1. **Server-Verified Role Claims Only:** `apps/admin` requires `request.auth.token.role` (`admin` or `moderator`) refreshed directly from Firebase Auth (`getIdTokenResult(true)`). Standard accounts are denied access and signed out automatically.
+2. **Strict Projection of Account Metadata:** `adminListUsers` returns only `{ uid, displayName, email, role, accountStatus, createdAt, lastSignInAt }`. Firestore Security Rules enforce owner-only reads on all private spiritual subcollections (`journal_entries`, `mood_entries`, `prayers`, `prayer_completions`, `fasting_plans`, `fasting_days`, `calendar_events`, `saved_scriptures`, `meditations`, `reading_progress`), denying even `admin` tokens.
+3. **Shielded Anonymous Authors in Moderation:** `adminListReports` omits `authorUid` completely and `circles/{circleId}/request_authors/{reqId}` remains server-only (`allow read, write: if false`).
+4. **Immutable Audit Trail:** Direct client updates to `community_reports`, curated collections, and `audit_logs` are blocked by Firestore Security Rules. Every administrative mutation executes via `functions/src/admin_api.ts` and appends an immutable `audit_logs/{logId}` document with `actorUid`, `actorRole`, `action`, `targetType`, `targetId`, mandatory `reason`, and server `timestamp`.

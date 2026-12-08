@@ -13,6 +13,19 @@ import {
   handleTogglePrayedForRequest,
 } from './prayer_circle';
 import { buildMoodReflectionPayload } from './mood_reflection';
+import {
+  assertAdminRole,
+  handleAdminDeleteCuratedContent,
+  handleAdminGetDashboardMetrics,
+  handleAdminListAuditLogs,
+  handleAdminListCuratedContent,
+  handleAdminListReports,
+  handleAdminListUsers,
+  handleAdminResolveReport,
+  handleAdminSetUserRole,
+  handleAdminSetUserStatus,
+  handleAdminUpsertCuratedContent,
+} from './admin_api';
 
 if (getApps().length === 0) {
   initializeApp();
@@ -161,5 +174,103 @@ export const generateMoodReflection = onCall(callableOptions, async (request) =>
     scriptureRef,
     aiEnabled,
     aiCandidateText: null,
+  });
+});
+
+// =============================================================================
+// Phase 7 — Server-Verified RBAC Admin Panel Callables
+// =============================================================================
+
+export const adminGetDashboardMetrics = onCall(callableOptions, async (request) => {
+  const caller = assertAdminRole(request.auth, 'moderator');
+  return handleAdminGetDashboardMetrics(caller);
+});
+
+export const adminListUsers = onCall(callableOptions, async (request) => {
+  assertAdminRole(request.auth, 'admin');
+  const data = (request.data ?? {}) as Record<string, unknown>;
+  return handleAdminListUsers({
+    query: data.query,
+    limit: data.limit,
+  });
+});
+
+export const adminSetUserStatus = onCall(callableOptions, async (request) => {
+  const caller = assertAdminRole(request.auth, 'admin');
+  const data = (request.data ?? {}) as Record<string, unknown>;
+  return handleAdminSetUserStatus({
+    caller,
+    targetUid: data.targetUid,
+    suspended: data.suspended,
+    reason: data.reason,
+  });
+});
+
+export const adminSetUserRole = onCall(callableOptions, async (request) => {
+  const caller = assertAdminRole(request.auth, 'admin');
+  const data = (request.data ?? {}) as Record<string, unknown>;
+  return handleAdminSetUserRole({
+    caller,
+    targetUid: data.targetUid,
+    role: data.role,
+    reason: data.reason,
+  });
+});
+
+export const adminListReports = onCall(callableOptions, async (request) => {
+  assertAdminRole(request.auth, 'moderator');
+  const data = (request.data ?? {}) as Record<string, unknown>;
+  return handleAdminListReports({
+    status: data.status,
+    limit: data.limit,
+  });
+});
+
+export const adminResolveReport = onCall(callableOptions, async (request) => {
+  const caller = assertAdminRole(request.auth, 'moderator');
+  const data = (request.data ?? {}) as Record<string, unknown>;
+  return handleAdminResolveReport({
+    caller,
+    reportId: data.reportId,
+    action: data.action,
+    reason: data.reason,
+  });
+});
+
+export const adminListCuratedContent = onCall(callableOptions, async (request) => {
+  assertAdminRole(request.auth, 'moderator');
+  const data = (request.data ?? {}) as Record<string, unknown>;
+  return handleAdminListCuratedContent({
+    collection: data.collection,
+  });
+});
+
+export const adminUpsertCuratedContent = onCall(callableOptions, async (request) => {
+  const caller = assertAdminRole(request.auth, 'admin');
+  const data = (request.data ?? {}) as Record<string, unknown>;
+  return handleAdminUpsertCuratedContent({
+    caller,
+    data,
+  });
+});
+
+export const adminDeleteCuratedContent = onCall(callableOptions, async (request) => {
+  const caller = assertAdminRole(request.auth, 'admin');
+  const data = (request.data ?? {}) as Record<string, unknown>;
+  return handleAdminDeleteCuratedContent({
+    caller,
+    collection: data.collection,
+    id: data.id,
+    reason: data.reason,
+  });
+});
+
+export const adminListAuditLogs = onCall(callableOptions, async (request) => {
+  assertAdminRole(request.auth, 'admin');
+  const data = (request.data ?? {}) as Record<string, unknown>;
+  return handleAdminListAuditLogs({
+    action: data.action,
+    actorUid: data.actorUid,
+    limit: data.limit,
   });
 });

@@ -207,15 +207,70 @@ describe('Firestore Security Rules — Baseline Isolation & Anti-Escalation', ()
     });
 
     const aliceDb = testEnv.authenticatedContext('alice').firestore();
+    const modDb = testEnv
+      .authenticatedContext('mod-user', { role: 'moderator' })
+      .firestore();
     const adminDb = testEnv
       .authenticatedContext('admin-user', { role: 'admin' })
       .firestore();
 
     await assertFails(getDoc(doc(aliceDb, 'audit_logs/log1')));
+    await assertFails(getDoc(doc(modDb, 'audit_logs/log1')));
     await assertSucceeds(getDoc(doc(adminDb, 'audit_logs/log1')));
     await assertFails(
       setDoc(doc(adminDb, 'audit_logs/log2'), { action: 'tampered' }),
     );
+    await assertFails(
+      updateDoc(doc(adminDb, 'audit_logs/log1'), { action: 'tampered' }),
+    );
+  });
+
+  it('routes moderation and curated content writes exclusively through audited Cloud Functions', async () => {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await setDoc(doc(db, 'community_reports/rep1'), {
+        reporterUid: 'alice',
+        circleId: 'c1',
+        requestId: 'r1',
+        reason: 'Spam',
+        status: 'open',
+      });
+      await setDoc(doc(db, 'scripture_catalog/daily1'), {
+        title: 'Stillness',
+        scriptureReference: 'Psalm 46:10',
+      });
+      await setDoc(doc(db, 'users/alice/prayers/p1'), {
+        title: 'Private prayer',
+      });
+    });
+
+    const aliceDb = testEnv.authenticatedContext('alice').firestore();
+    const modDb = testEnv
+      .authenticatedContext('mod-user', { role: 'moderator' })
+      .firestore();
+    const adminDb = testEnv
+      .authenticatedContext('admin-user', { role: 'admin' })
+      .firestore();
+
+    // Regular users cannot read community reports; moderators & admins can read but never update directly
+    await assertFails(getDoc(doc(aliceDb, 'community_reports/rep1')));
+    await assertSucceeds(getDoc(doc(modDb, 'community_reports/rep1')));
+    await assertFails(
+      updateDoc(doc(modDb, 'community_reports/rep1'), { status: 'dismissed' }),
+    );
+    await assertFails(
+      updateDoc(doc(adminDb, 'community_reports/rep1'), { status: 'resolved' }),
+    );
+
+    // Curated collections cannot be written directly from any client (even admin)
+    await assertSucceeds(getDoc(doc(aliceDb, 'scripture_catalog/daily1')));
+    await assertFails(
+      setDoc(doc(adminDb, 'scripture_catalog/daily2'), { title: 'Bypassed audit' }),
+    );
+
+    // Admins & moderators are strictly blocked from private user prayers
+    await assertFails(getDoc(doc(adminDb, 'users/alice/prayers/p1')));
+    await assertFails(getDoc(doc(modDb, 'users/alice/prayers/p1')));
   });
 });
 
