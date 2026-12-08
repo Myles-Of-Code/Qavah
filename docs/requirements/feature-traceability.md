@@ -18,7 +18,7 @@ Tracks every handover requirement, simulated prototype service, and production c
 | D-08 | Real royalty-free reminder audio files + playback | P0 | Phase 5 | Bundled CC0 chimes + `just_audio` preview + Android notification channels | Tapping preview plays audio; Android notification uses selected sound | Unit + Device | Planned |
 | D-09 | Remove "Sample verses" header notice | P1 | Phase 4 | Clean Bible chapter header | No sample banner in full KJV reader | Widget | Planned |
 | D-10 | Real Privacy Policy, Terms & Support links | P0 | Phase 8 / 9 | Legal-review draft hosted via HTTPS + in-app reader | Non-placeholder policy links live before closed testing | Widget + Release | Planned |
-| D-11 | Dynamic app version string | P2 | Phase 3 / 4 | `package_info_plus` | Displays actual `versionName` + `versionCode` | Unit + Widget | Planned |
+| D-11 | Dynamic app version string | P2 | Phase 3 / 4 | `package_info_plus` (`appVersionProvider`) | Displays actual `versionName` + `versionCode` in Settings | Unit + Widget | Verified & Done |
 
 ## 2. Real Platform & Backend Capabilities
 
@@ -26,7 +26,7 @@ Tracks every handover requirement, simulated prototype service, and production c
 |---|---|---|---|---|---|---|
 | F-01 | Monorepo, CI, Android emulator foundation | Phase 1 | Flutter mobile + admin + `qavah_core` + GitHub Actions | `dart format`, `flutter analyze`, tests pass; app launches on Android emulator | Unit + Widget + Emulator | Verified & Done |
 | F-02 | Firebase Dev/Prod Auth, Firestore, Storage, Functions, App Check | Phase 2 | Separate `qavah-dev-coretech` / `qavah-prod-coretech` projects, Security Rules, Custom Claims | Email/Password + Google Sign-In wired; Firestore rules deployed live; Auth+Rules Emulator E2E green | Rules Emulator + Auth E2E + Mobile APK | Verified & Done |
-| F-03 | Monochrome Editorial Design System & Offline Architecture | Phase 3 | Bundled OFL fonts, Light/Dark Theme, `go_router` + `PopScope`, Riverpod, Drift DB + sync outbox | Pixel-faithful tokens, WCAG AA contrast, Drift migration tests green | Unit + Widget | Planned |
+| F-03 | Monochrome Editorial Design System & Offline Architecture | Phase 3 | Bundled OFL fonts, Light/Dark Theme, `go_router` + `PopScope`, Riverpod, Drift DB + sync outbox | Pixel-faithful tokens, WCAG AA contrast, Drift & conflict tests green | Unit + Widget + DB | Verified & Done |
 | F-04 | Home Dashboard, Bible + Saved + Meditation, Prayers, Fasting, Calendar, Journal | Phase 4 | Feature repositories coordinating Drift + Firestore sync | All CRUD, recurrence exceptions, fasting overlap/edit warnings, FTS5 search, export work offline & sync | Unit + Widget + Integration | Planned |
 | F-05 | Native Android Notifications, Exact Alarms, Boot/DST, Haptics, Biometrics | Phase 5 | `flutter_local_notifications`, `timezone`, `permission_handler`, `local_auth`, Android haptics | Notifications fire reliably, snooze works, deep links open target screens, survives reboot | Unit + Physical Android Device | Planned |
 | F-06 | Native Android Home-Screen Widget | Phase 5 | Kotlin + Jetpack Glance bridged to Drift/SharedPreferences + WorkManager | Renders on home screen matching design, updates on prayer completion, handles signed-out state | Kotlin Unit + Physical Device | Planned |

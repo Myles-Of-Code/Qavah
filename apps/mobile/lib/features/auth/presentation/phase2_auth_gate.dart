@@ -211,27 +211,32 @@ class _Phase2AuthFormScreenState extends State<_Phase2AuthFormScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: colors.surfaceContainerLow,
-                          borderRadius: BorderRadius.circular(999),
-                          border: Border.all(color: colors.outlineVariant),
-                        ),
-                        child: Text(
-                          widget.bootstrapResult.usingEmulators
-                              ? '${widget.bootstrapResult.environment.key} · emulator'
-                              : widget.bootstrapResult.environment.key,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
-                            color: colors.onSurfaceVariant,
+                      Flexible(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: colors.surfaceContainerLow,
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(color: colors.outlineVariant),
+                          ),
+                          child: Text(
+                            widget.bootstrapResult.usingEmulators
+                                ? '${widget.bootstrapResult.environment.key} · emulator'
+                                : widget.bootstrapResult.environment.key,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                              color: colors.onSurfaceVariant,
+                            ),
                           ),
                         ),
                       ),
+                      const SizedBox(width: 8),
                       IconButton(
                         key: const Key('theme_toggle_button'),
                         tooltip: widget.isDarkMode

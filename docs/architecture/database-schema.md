@@ -41,3 +41,16 @@ Every personal spiritual record is strictly scoped under `users/{uid}` and acces
 | `announcements/{docId}` | Signed-in users | Admin Cloud Functions only | Public platform notices |
 | `community_reports/{reportId}` | Moderators & Admins | Signed-in create (`reporterUid == auth.uid`); Moderator update | Abuse & moderation queue |
 | `audit_logs/{logId}` | Admins only (`role == 'admin'`) | Cloud Functions / Admin SDK only | Append-only administrative audit trail |
+
+---
+
+## 3. Local Drift (SQLite) Operational Schema (`qavah_user_db`, Schema v1)
+
+Implemented in [`apps/mobile/lib/core/database/tables.dart`](../../apps/mobile/lib/core/database/tables.dart) and [`qavah_database.dart`](../../apps/mobile/lib/core/database/qavah_database.dart) using `drift` + `drift_flutter` (`PRAGMA foreign_keys = ON`).
+
+- Every syncable table mixes in `SyncColumns`: `id` (UUID v4 PK), `userId`, `createdAt`, `updatedAt`, `serverUpdatedAt`, `deletedAt` (soft-delete tombstone), `syncStatus`, `schemaVersion`.
+- **16 Tables Provisioned in Schema v1:**
+  `user_profiles`, `user_settings_table`, `prayers`, `prayer_exceptions`, `prayer_completions`, `fasting_plans`, `fasting_days`, `calendar_events`, `external_calendar_links`, `journal_entries`, `saved_scriptures`, `meditations`, `reading_progress_entries`, `mood_entries`, `scheduled_reminders`, and `sync_outbox_entries`.
+- **Zero Production Seeding:** New installations start completely empty (`clearAllLocalData()` purges all 16 tables atomically on local wipe or account deletion).
+- **Migrations:** Managed via `QavahDatabase.migration` (`schemaVersion = 1`) with explicit `onUpgrade` hooks for future schema increments.
+
