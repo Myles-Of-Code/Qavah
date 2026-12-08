@@ -1,0 +1,5 @@
+Open Scriptures Strong's Hebrew & Greek Dictionaries
+Source: https://github.com/openscriptures/strongs
+License: Creative Commons Attribution-ShareAlike (CC-BY-SA)
+Underlying Work: James Strong, S.T.D., LL.D., Exhaustive Concordance (1890/1894, Public Domain).
+Digital JSON editions Copyright 2009-2010 Open Scriptures.

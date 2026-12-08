@@ -8,6 +8,12 @@ import 'package:qavah_mobile/app/shell_placeholders.dart';
 import 'package:qavah_mobile/core/widgets/qavah_app_shell.dart';
 import 'package:qavah_mobile/features/auth/data/auth_repository.dart';
 import 'package:qavah_mobile/features/auth/presentation/phase2_auth_gate.dart';
+import 'package:qavah_mobile/features/bible/presentation/bible_screen.dart';
+import 'package:qavah_mobile/features/calendar/presentation/calendar_journal_screen.dart';
+import 'package:qavah_mobile/features/home/presentation/home_screen.dart';
+import 'package:qavah_mobile/features/prayer/presentation/prayer_fasting_screen.dart';
+import 'package:qavah_mobile/features/profile/presentation/profile_screen.dart';
+import 'package:qavah_mobile/features/settings/presentation/settings_screen.dart';
 
 /// Application route paths used across navigation and notification deep links.
 abstract final class QavahRoutes {
@@ -94,7 +100,7 @@ final qavahRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: QavahRoutes.home,
-                builder: (context, state) => const HomeFoundationScreen(),
+                builder: (context, state) => const HomeScreen(),
               ),
             ],
           ),
@@ -102,7 +108,7 @@ final qavahRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: QavahRoutes.bible,
-                builder: (context, state) => const BibleFoundationScreen(),
+                builder: (context, state) => const BibleScreen(),
               ),
             ],
           ),
@@ -110,7 +116,7 @@ final qavahRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: QavahRoutes.prayer,
-                builder: (context, state) => const PrayerFoundationScreen(),
+                builder: (context, state) => const PrayerFastingScreen(),
               ),
             ],
           ),
@@ -118,7 +124,7 @@ final qavahRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: QavahRoutes.journal,
-                builder: (context, state) => const JournalFoundationScreen(),
+                builder: (context, state) => const CalendarJournalScreen(),
               ),
             ],
           ),
@@ -153,11 +159,11 @@ final qavahRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: QavahRoutes.profile,
-        builder: (context, state) => const ProfileFoundationScreen(),
+        builder: (context, state) => const ProfileScreen(),
       ),
       GoRoute(
         path: QavahRoutes.settings,
-        builder: (context, state) => const SettingsFoundationScreen(),
+        builder: (context, state) => const SettingsScreen(),
       ),
     ],
   );

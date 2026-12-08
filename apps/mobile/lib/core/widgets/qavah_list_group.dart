@@ -13,25 +13,23 @@ class QavahListGroup extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = QavahColors.of(context);
 
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(QavahRadii.lg),
-      child: Container(
-        decoration: BoxDecoration(
-          color: colors.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(QavahRadii.lg),
-          border: Border.all(color: colors.outlineVariant),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (var i = 0; i < children.length; i++) ...[
-              children[i],
-              if (i < children.length - 1)
-                Divider(height: 1, thickness: 1, color: colors.outlineVariant),
-            ],
+    return Material(
+      color: colors.surfaceContainerLow,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(QavahRadii.lg),
+        side: BorderSide(color: colors.outlineVariant),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var i = 0; i < children.length; i++) ...[
+            children[i],
+            if (i < children.length - 1)
+              Divider(height: 1, thickness: 1, color: colors.outlineVariant),
           ],
-        ),
+        ],
       ),
     );
   }
