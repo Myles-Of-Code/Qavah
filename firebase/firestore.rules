@@ -1,0 +1,191 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // =========================================================================
+    // Helper Functions
+    // =========================================================================
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && request.auth.token.role == 'admin';
+    }
+
+    function isModerator() {
+      return isSignedIn() &&
+        (request.auth.token.role == 'admin' || request.auth.token.role == 'moderator');
+    }
+
+    function isCircleMember(circleId) {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/circles/$(circleId)/members/$(request.auth.uid));
+    }
+
+    function forbiddenUserFields() {
+      return ['role', 'isAdmin', 'accountStatus', 'suspendedAt', 'deletedByAdmin'];
+    }
+
+    // =========================================================================
+    // User Profiles & Private Spiritual Records (Owner-Only)
+    // =========================================================================
+
+    match /users/{uid} {
+      // Only the owning authenticated user can read their profile document directly.
+      // Admin Panel accesses safe account metadata through audited Cloud Functions.
+      allow read: if isOwner(uid);
+
+      allow create: if isOwner(uid) &&
+        !request.resource.data.keys().hasAny(forbiddenUserFields());
+
+      allow update: if isOwner(uid) &&
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(forbiddenUserFields()) &&
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['createdAt']);
+
+      allow delete: if isOwner(uid);
+
+      // Private user settings
+      match /private/{docId} {
+        allow read, write: if isOwner(uid);
+      }
+
+      // Personal spiritual records (strictly private to owner; never readable by other users or admins)
+      match /prayers/{docId} {
+        allow read, write: if isOwner(uid);
+      }
+      match /prayer_completions/{docId} {
+        allow read, write: if isOwner(uid);
+      }
+      match /fasting_plans/{docId} {
+        allow read, write: if isOwner(uid);
+      }
+      match /fasting_days/{docId} {
+        allow read, write: if isOwner(uid);
+      }
+      match /calendar_events/{docId} {
+        allow read, write: if isOwner(uid);
+      }
+      match /journal_entries/{docId} {
+        allow read, write: if isOwner(uid);
+      }
+      match /saved_scriptures/{docId} {
+        allow read, write: if isOwner(uid);
+      }
+      match /meditations/{docId} {
+        allow read, write: if isOwner(uid);
+      }
+      match /reading_progress/{docId} {
+        allow read, write: if isOwner(uid);
+      }
+      match /mood_entries/{docId} {
+        allow read, write: if isOwner(uid);
+      }
+      match /blocked_users/{targetUid} {
+        allow read, write: if isOwner(uid);
+      }
+    }
+
+    // =========================================================================
+    // Prayer Circles & Public Communities (Phase 6 Enforcement Foundation)
+    // =========================================================================
+
+    match /circles/{circleId} {
+      // Private circles cannot be read by guessing document IDs.
+      allow read: if isSignedIn() && (
+        resource.data.visibility == 'public' ||
+        isCircleMember(circleId)
+      );
+      // All circle creation, membership, and streak updates occur via Cloud Functions.
+      allow write: if false;
+
+      match /members/{memberUid} {
+        allow read: if isCircleMember(circleId);
+        allow write: if false;
+      }
+
+      match /requests/{reqId} {
+        allow read: if isSignedIn() && (
+          get(/databases/$(database)/documents/circles/$(circleId)).data.visibility == 'public' ||
+          isCircleMember(circleId)
+        );
+        // Requests are created/moderated via Cloud Functions to enforce rate limits and true anonymity.
+        allow write: if false;
+      }
+
+      match /encouragements/{encId} {
+        allow read: if isSignedIn() && (
+          get(/databases/$(database)/documents/circles/$(circleId)).data.visibility == 'public' ||
+          isCircleMember(circleId)
+        );
+        allow write: if false;
+      }
+
+      // Server-only anonymous author mapping for abuse moderation.
+      // NEVER readable or writable by any client.
+      match /request_authors/{reqId} {
+        allow read, write: if false;
+      }
+    }
+
+    // Invitations are created and redeemed exclusively via Cloud Functions.
+    match /circle_invitations/{tokenHash} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // Curated Content Catalogs (Read-Only for Authenticated Clients)
+    // =========================================================================
+
+    match /scripture_catalog/{docId} {
+      allow read: if isSignedIn();
+      allow write: if false;
+    }
+
+    match /mood_recommendations/{docId} {
+      allow read: if isSignedIn();
+      allow write: if false;
+    }
+
+    match /fasting_themes/{docId} {
+      allow read: if isSignedIn();
+      allow write: if false;
+    }
+
+    match /announcements/{docId} {
+      allow read: if isSignedIn();
+      allow write: if false;
+    }
+
+    // =========================================================================
+    // Moderation Reports & Immutable Admin Audit Logs
+    // =========================================================================
+
+    match /community_reports/{reportId} {
+      allow create: if isSignedIn() &&
+        request.resource.data.reporterUid == request.auth.uid &&
+        request.resource.data.status == 'open';
+      allow read, update: if isModerator();
+      allow delete: if false;
+    }
+
+    match /audit_logs/{logId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    // =========================================================================
+    // Default Deny Fallback
+    // =========================================================================
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

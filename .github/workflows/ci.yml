@@ -44,3 +44,24 @@ jobs:
           flutter pub get
           flutter analyze
           flutter test
+
+  cloud-functions-checks:
+    name: Cloud Functions Build & Unit Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: functions/package.json
+
+      - name: Install, build & test Cloud Functions
+        working-directory: functions
+        run: |
+          npm install
+          npm test

@@ -53,6 +53,7 @@ GoogleService-Info.plist
 **/node_modules/
 functions/lib/
 .firebase/
+firebase/.firebaserc
 firebase-debug.log
 firestore-debug.log
 ui-debug.log

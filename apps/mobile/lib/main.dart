@@ -1,36 +1,65 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:qavah_core/qavah_core.dart';
-import 'package:qavah_mobile/widgets/qavah_logo_mark.dart';
+import 'package:qavah_mobile/core/firebase/firebase_bootstrap.dart';
+import 'package:qavah_mobile/features/auth/data/auth_repository.dart';
+import 'package:qavah_mobile/features/auth/presentation/phase2_auth_gate.dart';
 
 const String _rawEnvironment = String.fromEnvironment(
   'QAVAH_ENV',
   defaultValue: 'dev',
 );
 
-void main() {
+const bool _useFirebaseEmulators = bool.fromEnvironment(
+  'USE_FIREBASE_EMULATORS',
+  defaultValue: false,
+);
+
+const String _googleServerClientId = String.fromEnvironment(
+  'GOOGLE_OAUTH_CLIENT_ID_WEB',
+  defaultValue: '',
+);
+
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  final environment = QavahEnvironment.fromKey(_rawEnvironment);
+  final bootstrapResult = await FirebaseBootstrap.initialize(
+    environment: environment,
+    useEmulators: _useFirebaseEmulators,
+  );
+
+  final authRepository = bootstrapResult.isConfigured
+      ? FirebaseAuthRepository(
+          googleServerClientId: _googleServerClientId.isEmpty
+              ? null
+              : _googleServerClientId,
+        )
+      : null;
+
   runApp(
-    QavahFoundationApp(environment: QavahEnvironment.fromKey(_rawEnvironment)),
+    QavahApp(bootstrapResult: bootstrapResult, authRepository: authRepository),
   );
 }
 
-/// Phase 1 minimal monochrome foundation shell.
+/// Phase 2 Qavah application entry point wired to Firebase Foundation.
 ///
-/// Full design system tokens, bundled fonts, Riverpod providers, Drift storage,
-/// Firebase integration, and feature screens are introduced in Phases 2–6.
-class QavahFoundationApp extends StatefulWidget {
-  const QavahFoundationApp({
+/// Full Design System fonts/tokens, Riverpod providers, `go_router`, and Drift
+/// offline database are introduced in Phase 3; spiritual feature screens follow
+/// in Phase 4.
+class QavahApp extends StatefulWidget {
+  const QavahApp({
     super.key,
-    this.environment = QavahEnvironment.dev,
+    required this.bootstrapResult,
+    this.authRepository,
   });
 
-  final QavahEnvironment environment;
+  final FirebaseBootstrapResult bootstrapResult;
+  final AuthRepository? authRepository;
 
   @override
-  State<QavahFoundationApp> createState() => _QavahFoundationAppState();
+  State<QavahApp> createState() => _QavahAppState();
 }
 
-class _QavahFoundationAppState extends State<QavahFoundationApp> {
+class _QavahAppState extends State<QavahApp> {
   ThemeMode _themeMode = ThemeMode.light;
 
   void _toggleTheme() {
@@ -49,8 +78,9 @@ class _QavahFoundationAppState extends State<QavahFoundationApp> {
       themeMode: _themeMode,
       theme: _buildMonochromeTheme(Brightness.light),
       darkTheme: _buildMonochromeTheme(Brightness.dark),
-      home: _FoundationBootScreen(
-        environment: widget.environment,
+      home: Phase2AuthGate(
+        bootstrapResult: widget.bootstrapResult,
+        authRepository: widget.authRepository,
         isDarkMode: _themeMode == ThemeMode.dark,
         onToggleTheme: _toggleTheme,
       ),
@@ -102,122 +132,4 @@ ThemeData _buildMonochromeTheme(Brightness brightness) {
     colorScheme: colorScheme,
     scaffoldBackgroundColor: background,
   );
-}
-
-class _FoundationBootScreen extends StatelessWidget {
-  const _FoundationBootScreen({
-    required this.environment,
-    required this.isDarkMode,
-    required this.onToggleTheme,
-  });
-
-  final QavahEnvironment environment;
-  final bool isDarkMode;
-  final VoidCallback onToggleTheme;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-
-    return Scaffold(
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  IconButton(
-                    key: const Key('theme_toggle_button'),
-                    tooltip: isDarkMode
-                        ? 'Switch to light mode'
-                        : 'Switch to dark mode',
-                    onPressed: onToggleTheme,
-                    style: IconButton.styleFrom(
-                      backgroundColor: colors.surfaceContainerLow,
-                      foregroundColor: colors.onSurface,
-                      side: BorderSide(color: colors.outlineVariant),
-                    ),
-                    icon: Icon(
-                      isDarkMode
-                          ? Icons.light_mode_outlined
-                          : Icons.dark_mode_outlined,
-                      size: 20,
-                    ),
-                  ),
-                ],
-              ),
-              const Spacer(),
-              Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 390),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const QavahLogoMark(),
-                      const SizedBox(height: 16),
-                      Text(
-                        'Qavah',
-                        style: TextStyle(
-                          fontSize: 32,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: -0.6,
-                          color: colors.onSurface,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'Spiritual rhythm companion',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 14,
-                          height: 1.5,
-                          color: colors.onSurfaceVariant,
-                        ),
-                      ),
-                      const SizedBox(height: 24),
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: colors.surfaceContainerLow,
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: colors.outlineVariant),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Phase 1 foundation ready',
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w600,
-                                color: colors.onSurface,
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              'Environment: ${environment.key} · Application ID: com.coretech.qavah',
-                              style: TextStyle(
-                                fontSize: 13,
-                                height: 1.45,
-                                color: colors.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const Spacer(),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 }

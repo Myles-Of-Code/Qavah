@@ -1,0 +1,6 @@
+{
+  "projects": {
+    "dev": "qavah-dev-placeholder",
+    "prod": "qavah-prod-placeholder"
+  }
+}
