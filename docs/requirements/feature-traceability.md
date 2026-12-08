@@ -24,7 +24,7 @@ Tracks every handover requirement, simulated prototype service, and production c
 
 | ID | Capability | Target Phase | Architecture | Acceptance Criteria | Tests | Status |
 |---|---|---|---|---|---|---|
-| F-01 | Monorepo, CI, Android emulator foundation | Phase 1 | Flutter mobile + admin + `qavah_core` + GitHub Actions | `dart format`, `flutter analyze`, tests pass; app launches on Android emulator | Unit + Widget + Emulator | In Progress |
+| F-01 | Monorepo, CI, Android emulator foundation | Phase 1 | Flutter mobile + admin + `qavah_core` + GitHub Actions | `dart format`, `flutter analyze`, tests pass; app launches on Android emulator | Unit + Widget + Emulator | Verified & Done |
 | F-02 | Firebase Dev/Prod Auth, Firestore, Storage, Functions, App Check | Phase 2 | Separate `qavah-dev` / `qavah-prod` projects, Security Rules, Custom Claims | Email/Password + Google Sign-In verified; baseline rules enforce owner-only access | Rules Emulator + Integration | Planned |
 | F-03 | Monochrome Editorial Design System & Offline Architecture | Phase 3 | Bundled OFL fonts, Light/Dark Theme, `go_router` + `PopScope`, Riverpod, Drift DB + sync outbox | Pixel-faithful tokens, WCAG AA contrast, Drift migration tests green | Unit + Widget | Planned |
 | F-04 | Home Dashboard, Bible + Saved + Meditation, Prayers, Fasting, Calendar, Journal | Phase 4 | Feature repositories coordinating Drift + Firestore sync | All CRUD, recurrence exceptions, fasting overlap/edit warnings, FTS5 search, export work offline & sync | Unit + Widget + Integration | Planned |
