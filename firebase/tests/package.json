@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test security_rules.test.mjs"
+    "test": "node --test --test-concurrency=1 security_rules.test.mjs auth_flow.test.mjs"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^5.0.0",
