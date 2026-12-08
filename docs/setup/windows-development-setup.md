@@ -139,14 +139,20 @@ For Qavah (Android mobile + Flutter Web admin), you should see green checkmarks 
 
 > Note: `[X] Visual Studio - develop Windows apps` is **expected and harmless** unless you intend to build native Windows desktop binaries. It does **not** affect Android or Flutter Web builds.
 
-### Common `flutter doctor` Troubleshooting
+### Common `flutter doctor` & Gradle Troubleshooting
 - **`cmdline-tools component is missing`:** Open Android Studio → SDK Manager → **SDK Tools** → check **Android SDK Command-line Tools (latest)** → Apply.
 - **`Android license status unknown`:** Run `flutter doctor --android-licenses` and accept all prompts.
 - **`Unable to locate Android SDK`:** Point Flutter explicitly:
   ```powershell
   flutter config --android-sdk "$env:LOCALAPPDATA\Android\Sdk"
   ```
-- **Emulator fails to boot (virtualization error):** Enable **Hardware Virtualization (Intel VT-x / AMD-V)** in BIOS/UEFI and ensure **Windows Hypervisor Platform** is enabled in *Turn Windows features on or off*.
+- **NDK auto-install fails on Android SDK 37 (`Package ndk not found` / `Package 28.2.13676358 not found`):** Android SDK 37 replaced `sdkmanager` with `android.exe sdk install`, which uses `/` instead of `;`. Install the required NDK directly:
+  ```powershell
+  & "$env:LOCALAPPDATA\Android\sdk\cmdline-tools\latest\bin\android.exe" sdk install "ndk/28.2.13676358"
+  ```
+- **Gradle fails with `Cannot snapshot ...: not a regular file`:** Windows OneDrive Files On-Demand attaches NTFS cloud reparse point `0x9000a01a` to files under `C:\Users\<you>\OneDrive\`, which Gradle 9.5 rejects even when files are pinned locally. Clone the repository to a non-OneDrive folder such as `C:\dev\Qavah`.
+- **Gradle hangs or fails with `No route to host: getsockopt` on `dl.google.com`:** `apps/mobile/android/gradle.properties` includes `-Djava.net.preferIPv4Stack=true` and `-Xmx2G` to prevent Java IPv6 routing timeouts and 8 GB RAM contention on Windows.
+- **Emulator fails to boot (disk space or virtualization):** Ensure at least **10–15 GB** of free space on `C:`, enable **Hardware Virtualization (Intel VT-x / AMD-V)** in BIOS/UEFI, and ensure **Windows Hypervisor Platform** is enabled in *Turn Windows features on or off*.
 
 ---
 
