@@ -60,8 +60,9 @@ dependencies {
     testImplementation("org.json:json:20240303")
 }
 
-// Apply Google Services plugin only when local google-services.json is present
+// Apply Google Services & Crashlytics plugins only when local google-services.json is present
 // (kept gitignored so CI and unconfigured clones remain buildable without secrets).
 if (file("google-services.json").exists()) {
     apply(plugin = "com.google.gms.google-services")
+    apply(plugin = "com.google.firebase.crashlytics")
 }

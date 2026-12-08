@@ -20,6 +20,7 @@ import 'package:qavah_mobile/core/widgets/qavah_card.dart';
 import 'package:qavah_mobile/core/widgets/qavah_list_group.dart';
 import 'package:qavah_mobile/core/widgets/qavah_pill_button.dart';
 import 'package:qavah_mobile/core/widgets/qavah_segmented_tabs.dart';
+import 'package:qavah_mobile/features/settings/presentation/legal_documents_sheet.dart';
 import 'package:share_plus/share_plus.dart';
 
 /// Functional Settings screen matching `settings/code.html`.
@@ -109,10 +110,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ),
     );
     if (confirmed != true) return;
+    await ref.read(notificationServiceProvider).cancelAll();
+    await ref.read(widgetSyncServiceProvider).clearSnapshot();
     await ref.read(qavahDatabaseProvider).clearAllLocalData();
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Local device data cleared.')),
+        const SnackBar(
+          content: Text(
+            'Local device data, scheduled reminders, and widget snapshot cleared.',
+          ),
+        ),
       );
     }
   }
@@ -123,7 +130,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       builder: (ctx) => AlertDialog(
         title: const Text('Delete your Qavah account?'),
         content: const Text(
-          'This permanently deletes your account, Firestore profile data, and local device records. This action cannot be undone.',
+          'This permanently deletes your account, cancels all scheduled reminders, clears the home-screen widget, and erases Firestore and local device records. This action cannot be undone.',
         ),
         actions: [
           TextButton(
@@ -131,6 +138,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             child: const Text('Cancel'),
           ),
           TextButton(
+            key: const Key('confirm_delete_account_button'),
             onPressed: () => Navigator.of(ctx).pop(true),
             child: const Text('Delete account'),
           ),
@@ -141,6 +149,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
     setState(() => _busy = true);
     try {
+      await ref.read(notificationServiceProvider).cancelAll();
+      await ref.read(widgetSyncServiceProvider).clearSnapshot();
       await ref.read(qavahDatabaseProvider).clearAllLocalData();
       final repo = ref.read(authRepositoryProvider);
       if (repo != null) {
@@ -1043,6 +1053,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                     unawaited(_confirmDeleteLocalData()),
                               ),
                               ListTile(
+                                key: const Key('settings_delete_account_tile'),
                                 enabled: !_busy,
                                 leading: Icon(
                                   Icons.delete_forever_outlined,
@@ -1100,6 +1111,93 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                   color: colors.onSurfaceVariant,
                                 ),
                                 onTap: _showAttributionsModal,
+                              ),
+                              ListTile(
+                                key: const Key('settings_privacy_policy_tile'),
+                                leading: Icon(
+                                  Icons.privacy_tip_outlined,
+                                  color: colors.onSurface,
+                                ),
+                                title: Text(
+                                  'Privacy Policy',
+                                  style: QavahTypography.titleMd.copyWith(
+                                    color: colors.onSurface,
+                                  ),
+                                ),
+                                subtitle: Text(
+                                  'How Qavah protects your spiritual privacy',
+                                  style: QavahTypography.bodyMd.copyWith(
+                                    color: colors.onSurfaceVariant,
+                                  ),
+                                ),
+                                trailing: Icon(
+                                  Icons.chevron_right,
+                                  color: colors.onSurfaceVariant,
+                                ),
+                                onTap: () => unawaited(
+                                  showQavahLegalDocumentSheet(
+                                    context,
+                                    QavahLegalDocumentType.privacyPolicy,
+                                  ),
+                                ),
+                              ),
+                              ListTile(
+                                key: const Key('settings_terms_tile'),
+                                leading: Icon(
+                                  Icons.gavel_outlined,
+                                  color: colors.onSurface,
+                                ),
+                                title: Text(
+                                  'Terms of Service',
+                                  style: QavahTypography.titleMd.copyWith(
+                                    color: colors.onSurface,
+                                  ),
+                                ),
+                                subtitle: Text(
+                                  'Community conduct, licensing & disclaimers',
+                                  style: QavahTypography.bodyMd.copyWith(
+                                    color: colors.onSurfaceVariant,
+                                  ),
+                                ),
+                                trailing: Icon(
+                                  Icons.chevron_right,
+                                  color: colors.onSurfaceVariant,
+                                ),
+                                onTap: () => unawaited(
+                                  showQavahLegalDocumentSheet(
+                                    context,
+                                    QavahLegalDocumentType.termsOfService,
+                                  ),
+                                ),
+                              ),
+                              ListTile(
+                                key: const Key('settings_support_tile'),
+                                leading: Icon(
+                                  Icons.help_outline,
+                                  color: colors.onSurface,
+                                ),
+                                title: Text(
+                                  'Support & Data Deletion',
+                                  style: QavahTypography.titleMd.copyWith(
+                                    color: colors.onSurface,
+                                  ),
+                                ),
+                                subtitle: Text(
+                                  'Account erasure steps & troubleshooting',
+                                  style: QavahTypography.bodyMd.copyWith(
+                                    color: colors.onSurfaceVariant,
+                                  ),
+                                ),
+                                trailing: Icon(
+                                  Icons.chevron_right,
+                                  color: colors.onSurfaceVariant,
+                                ),
+                                onTap: () => unawaited(
+                                  showQavahLegalDocumentSheet(
+                                    context,
+                                    QavahLegalDocumentType.supportAndDeletion,
+                                  ),
+                                ),
                               ),
                               ListTile(
                                 leading: Icon(

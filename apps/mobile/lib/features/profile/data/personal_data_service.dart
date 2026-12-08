@@ -206,6 +206,138 @@ class PersonalDataService {
             );
         restored++;
       }
+
+      for (final m in archive.prayerCompletions) {
+        final id = (m['id'] ?? '').toString();
+        final prayerId = (m['prayerId'] ?? '').toString();
+        if (id.isEmpty || prayerId.isEmpty) continue;
+        await database
+            .into(database.prayerCompletions)
+            .insertOnConflictUpdate(
+              PrayerCompletionsCompanion(
+                id: Value(id),
+                userId: Value(userId),
+                createdAt: Value((m['createdAt'] as int?) ?? now),
+                updatedAt: Value((m['updatedAt'] as int?) ?? now),
+                prayerId: Value(prayerId),
+                dateIso: Value((m['dateIso'] ?? '').toString()),
+                completedAt: Value((m['completedAt'] as int?) ?? now),
+                deletedAt: const Value(null),
+              ),
+            );
+        restored++;
+      }
+
+      for (final m in archive.fastingDays) {
+        final id = (m['id'] ?? '').toString();
+        final fastingPlanId = (m['fastingPlanId'] ?? '').toString();
+        if (id.isEmpty || fastingPlanId.isEmpty) continue;
+        await database
+            .into(database.fastingDays)
+            .insertOnConflictUpdate(
+              FastingDaysCompanion(
+                id: Value(id),
+                userId: Value(userId),
+                createdAt: Value((m['createdAt'] as int?) ?? now),
+                updatedAt: Value((m['updatedAt'] as int?) ?? now),
+                fastingPlanId: Value(fastingPlanId),
+                dateIso: Value((m['dateIso'] ?? '').toString()),
+                dayNumber: Value((m['dayNumber'] as int?) ?? 1),
+                focusTitle: Value((m['focusTitle'] ?? '').toString()),
+                scriptureRef: Value((m['scriptureRef'] ?? '').toString()),
+                prayerPoints: Value((m['prayerPoints'] ?? '').toString()),
+                personalNote: Value((m['personalNote'] ?? '').toString()),
+                completed: Value((m['completed'] as bool?) ?? false),
+                deletedAt: const Value(null),
+              ),
+            );
+        restored++;
+      }
+
+      for (final m in archive.calendarEvents) {
+        final id = (m['id'] ?? '').toString();
+        final title = (m['title'] ?? '').toString();
+        if (id.isEmpty || title.isEmpty) continue;
+        await database
+            .into(database.calendarEvents)
+            .insertOnConflictUpdate(
+              CalendarEventsCompanion(
+                id: Value(id),
+                userId: Value(userId),
+                createdAt: Value((m['createdAt'] as int?) ?? now),
+                updatedAt: Value((m['updatedAt'] as int?) ?? now),
+                title: Value(title),
+                category: Value((m['category'] ?? 'personal').toString()),
+                dateIso: Value((m['dateIso'] ?? '').toString()),
+                startMinutes: Value(m['startMinutes'] as int?),
+                durationMinutes: Value(m['durationMinutes'] as int?),
+                recurrenceRule: Value(m['recurrenceRule']?.toString()),
+                notes: Value((m['notes'] ?? '').toString()),
+                linkedEntityId: Value(m['linkedEntityId']?.toString()),
+                deletedAt: const Value(null),
+              ),
+            );
+        restored++;
+      }
+
+      for (final m in archive.meditations) {
+        final id = (m['id'] ?? '').toString();
+        final scriptureRef = (m['scriptureRef'] ?? '').toString();
+        if (id.isEmpty || scriptureRef.isEmpty) continue;
+        await database
+            .into(database.meditations)
+            .insertOnConflictUpdate(
+              MeditationsCompanion(
+                id: Value(id),
+                userId: Value(userId),
+                createdAt: Value((m['createdAt'] as int?) ?? now),
+                updatedAt: Value((m['updatedAt'] as int?) ?? now),
+                scriptureRef: Value(scriptureRef),
+                translation: Value((m['translation'] ?? 'KJV').toString()),
+                bookId: Value((m['bookId'] as int?) ?? 1),
+                chapter: Value((m['chapter'] as int?) ?? 1),
+                verseStart: Value((m['verseStart'] as int?) ?? 1),
+                verseEnd: Value((m['verseEnd'] as int?) ?? 1),
+                reflectionNote: Value((m['reflectionNote'] ?? '').toString()),
+                scheduledMinutes: Value(m['scheduledMinutes'] as int?),
+                reminderEnabled: Value(
+                  (m['reminderEnabled'] as bool?) ?? false,
+                ),
+                deletedAt: const Value(null),
+              ),
+            );
+        restored++;
+      }
+
+      for (final m in archive.moodEntries) {
+        final id = (m['id'] ?? '').toString();
+        final moodKey = (m['moodKey'] ?? '').toString();
+        if (id.isEmpty || moodKey.isEmpty) continue;
+        await database
+            .into(database.moodEntries)
+            .insertOnConflictUpdate(
+              MoodEntriesCompanion(
+                id: Value(id),
+                userId: Value(userId),
+                createdAt: Value((m['createdAt'] as int?) ?? now),
+                updatedAt: Value((m['updatedAt'] as int?) ?? now),
+                moodKey: Value(moodKey),
+                intensity: Value(((m['intensity'] as int?) ?? 5).clamp(1, 10)),
+                verifiedScriptureId: Value(
+                  (m['verifiedScriptureId'] ?? '').toString(),
+                ),
+                encouragementText: Value(
+                  (m['encouragementText'] ?? '').toString(),
+                ),
+                usedAiEncouragement: Value(
+                  (m['usedAiEncouragement'] as bool?) ?? false,
+                ),
+                personalNote: Value((m['personalNote'] ?? '').toString()),
+                deletedAt: const Value(null),
+              ),
+            );
+        restored++;
+      }
     });
 
     return restored;

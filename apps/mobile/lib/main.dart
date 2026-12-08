@@ -4,6 +4,7 @@ import 'package:qavah_core/qavah_core.dart';
 import 'package:qavah_mobile/app/app.dart';
 import 'package:qavah_mobile/app/providers.dart';
 import 'package:qavah_mobile/core/firebase/firebase_bootstrap.dart';
+import 'package:qavah_mobile/core/observability/crash_reporter.dart';
 import 'package:qavah_mobile/features/auth/data/auth_repository.dart';
 
 const String _rawEnvironment = String.fromEnvironment(
@@ -27,6 +28,11 @@ Future<void> main() async {
   final bootstrapResult = await FirebaseBootstrap.initialize(
     environment: environment,
     useEmulators: _useFirebaseEmulators,
+  );
+
+  await QavahCrashReporter.installGlobalHandlers(
+    firebaseConfigured: bootstrapResult.isConfigured,
+    environment: environment.name,
   );
 
   final authRepository = bootstrapResult.isConfigured
