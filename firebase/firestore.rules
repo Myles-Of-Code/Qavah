@@ -117,6 +117,12 @@ service cloud.firestore {
         );
         // Requests are created/moderated via Cloud Functions to enforce rate limits and true anonymity.
         allow write: if false;
+
+        // Per-user "I prayed" ledger — readable by the user to show active prayed state, written only by Cloud Functions.
+        match /prayers/{prayerUid} {
+          allow read: if isOwner(prayerUid);
+          allow write: if false;
+        }
       }
 
       match /encouragements/{encId} {

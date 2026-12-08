@@ -4,15 +4,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:qavah_mobile/app/providers.dart';
-import 'package:qavah_mobile/app/shell_placeholders.dart';
 import 'package:qavah_mobile/core/widgets/qavah_app_shell.dart';
 import 'package:qavah_mobile/features/auth/data/auth_repository.dart';
 import 'package:qavah_mobile/features/auth/presentation/phase2_auth_gate.dart';
 import 'package:qavah_mobile/features/bible/presentation/bible_screen.dart';
 import 'package:qavah_mobile/features/calendar/presentation/calendar_journal_screen.dart';
 import 'package:qavah_mobile/features/home/presentation/home_screen.dart';
+import 'package:qavah_mobile/features/mood/presentation/mood_word_screen.dart';
 import 'package:qavah_mobile/features/notifications/presentation/notifications_screen.dart';
 import 'package:qavah_mobile/features/prayer/presentation/prayer_fasting_screen.dart';
+import 'package:qavah_mobile/features/prayer_circle/presentation/prayer_circle_screen.dart';
 import 'package:qavah_mobile/features/profile/presentation/profile_screen.dart';
 import 'package:qavah_mobile/features/settings/presentation/settings_screen.dart';
 
@@ -133,21 +134,11 @@ final qavahRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: QavahRoutes.prayerCircle,
-        builder: (context, state) => const ContextualFoundationScreen(
-          title: 'Prayer circle',
-          icon: Icons.groups_outlined,
-          emptyTitle: 'Private circles & public communities',
-          emptyMessage: 'Invitation-based private circles, public communities, anonymous prayer requests, and group streaks arrive in Phase 6.',
-        ),
+        builder: (context, state) => const PrayerCircleScreen(),
       ),
       GoRoute(
         path: QavahRoutes.mood,
-        builder: (context, state) => const ContextualFoundationScreen(
-          title: 'Mood & Word',
-          icon: Icons.favorite_border,
-          emptyTitle: 'Mood check-in & verified Scripture',
-          emptyMessage: 'The tactile 1–10 intensity dial and hybrid verified KJV Scripture recommendation engine arrive in Phase 6.',
-        ),
+        builder: (context, state) => const MoodWordScreen(),
       ),
       GoRoute(
         path: QavahRoutes.notifications,

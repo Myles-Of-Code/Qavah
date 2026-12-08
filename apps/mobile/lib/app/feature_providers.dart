@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:qavah_mobile/app/providers.dart';
@@ -10,7 +12,9 @@ import 'package:qavah_mobile/features/bible/data/saved_scripture_repository.dart
 import 'package:qavah_mobile/features/calendar/data/calendar_repository.dart';
 import 'package:qavah_mobile/features/fasting/data/fasting_repository.dart';
 import 'package:qavah_mobile/features/journal/data/journal_repository.dart';
+import 'package:qavah_mobile/features/mood/data/mood_repository.dart';
 import 'package:qavah_mobile/features/prayer/data/prayer_repository.dart';
+import 'package:qavah_mobile/features/prayer_circle/data/prayer_circle_repository.dart';
 import 'package:qavah_mobile/features/profile/data/personal_data_service.dart';
 
 /// Resolves the active user ID (`uid` when signed in, `'local_device'` fallback).
@@ -75,6 +79,23 @@ final personalDataServiceProvider = Provider<PersonalDataService>((ref) {
   return PersonalDataService(database: ref.watch(qavahDatabaseProvider));
 });
 
+final moodRepositoryProvider = Provider<MoodRepository>((ref) {
+  final bootstrap = ref.watch(firebaseBootstrapProvider);
+  return MoodRepository(
+    database: ref.watch(qavahDatabaseProvider),
+    syncCoordinator: ref.watch(syncCoordinatorProvider),
+    functions: bootstrap.isConfigured ? FirebaseFunctions.instance : null,
+  );
+});
+
+final prayerCircleRepositoryProvider = Provider<PrayerCircleRepository>((ref) {
+  final bootstrap = ref.watch(firebaseBootstrapProvider);
+  return FirebasePrayerCircleRepository(
+    firestore: bootstrap.isConfigured ? FirebaseFirestore.instance : null,
+    functions: bootstrap.isConfigured ? FirebaseFunctions.instance : null,
+  );
+});
+
 /// Reactive stream of the active user's persisted settings row.
 final userSettingsProvider = StreamProvider<UserSettingsTableData>((ref) {
   final db = ref.watch(qavahDatabaseProvider);
@@ -119,6 +140,8 @@ class UserSettingsController {
     bool? notificationsEnabled,
     bool? biometricJournalLock,
     bool? deviceCalendarSyncEnabled,
+    bool? googleCalendarSyncEnabled,
+    bool? aiMoodConsentOptIn,
   }) async {
     final existing = await _db.getSettings(_key);
     final now = DateTime.now().toUtc().millisecondsSinceEpoch;
@@ -148,9 +171,13 @@ class UserSettingsController {
         journalCloudSyncOptIn: Value(
           journalCloudSyncOptIn ?? existing?.journalCloudSyncOptIn ?? false,
         ),
-        aiMoodConsentOptIn: Value(existing?.aiMoodConsentOptIn ?? false),
+        aiMoodConsentOptIn: Value(
+          aiMoodConsentOptIn ?? existing?.aiMoodConsentOptIn ?? false,
+        ),
         googleCalendarSyncEnabled: Value(
-          existing?.googleCalendarSyncEnabled ?? false,
+          googleCalendarSyncEnabled ??
+              existing?.googleCalendarSyncEnabled ??
+              false,
         ),
         deviceCalendarSyncEnabled: Value(
           deviceCalendarSyncEnabled ??
@@ -237,6 +264,34 @@ final readingHistoryStreamProvider = StreamProvider<List<ReadingProgressEntry>>(
     return ref.watch(savedScriptureRepositoryProvider).watchReadingHistory(uid);
   },
 );
+
+final moodHistoryStreamProvider = StreamProvider<List<MoodEntry>>((ref) {
+  final uid = ref.watch(activeUserIdProvider);
+  return ref.watch(moodRepositoryProvider).watchHistory(uid);
+});
+
+final publicCirclesStreamProvider = StreamProvider<List<PrayerCircleSummary>>((
+  ref,
+) {
+  final uid = ref.watch(activeUserIdProvider);
+  return ref.watch(prayerCircleRepositoryProvider).watchPublicCircles(uid);
+});
+
+final circleRequestsStreamProvider =
+    StreamProvider.family<List<CirclePrayerRequestItem>, String>((
+      ref,
+      circleId,
+    ) {
+      final uid = ref.watch(activeUserIdProvider);
+      return ref
+          .watch(prayerCircleRepositoryProvider)
+          .watchCircleRequests(circleId: circleId, currentUid: uid);
+    });
+
+final blockedUsersStreamProvider = StreamProvider<Set<String>>((ref) {
+  final uid = ref.watch(activeUserIdProvider);
+  return ref.watch(prayerCircleRepositoryProvider).watchBlockedUsers(uid);
+});
 
 /// Currently selected Bible reader coordinates (bookId 1..66, chapter, optional highlight verse).
 class BibleReaderLocation {

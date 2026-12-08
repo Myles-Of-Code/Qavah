@@ -8,6 +8,7 @@ import 'package:qavah_mobile/core/database/qavah_database.dart';
 import 'package:qavah_mobile/core/native/biometric_lock_service.dart';
 import 'package:qavah_mobile/core/native/chime_audio_service.dart';
 import 'package:qavah_mobile/core/native/device_calendar_service.dart';
+import 'package:qavah_mobile/core/native/google_calendar_service.dart';
 import 'package:qavah_mobile/core/native/notification_service.dart';
 import 'package:qavah_mobile/core/native/permission_service.dart';
 import 'package:qavah_mobile/core/native/widget_sync_service.dart';
@@ -43,6 +44,10 @@ final widgetSyncServiceProvider = Provider<WidgetSyncService>((ref) {
 
 final deviceCalendarServiceProvider = Provider<DeviceCalendarService>((ref) {
   return DeviceCalendarService(database: ref.watch(qavahDatabaseProvider));
+});
+
+final googleCalendarServiceProvider = Provider<GoogleCalendarService>((ref) {
+  return GoogleCalendarService(database: ref.watch(qavahDatabaseProvider));
 });
 
 /// Stream of active scheduled Android reminders stored in Drift.

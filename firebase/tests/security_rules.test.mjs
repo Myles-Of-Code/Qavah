@@ -152,6 +152,13 @@ describe('Firestore Security Rules — Baseline Isolation & Anti-Escalation', ()
       await setDoc(doc(db, 'circles/private-1/request_authors/r1'), {
         authorUid: 'alice',
       });
+      await setDoc(doc(db, 'circles/private-1/requests/r1/prayers/alice'), {
+        uid: 'alice',
+        dateIso: '2026-12-08',
+      });
+      await setDoc(doc(db, 'circle_invitations/hash-abc'), {
+        circleId: 'private-1',
+      });
     });
 
     const aliceDb = testEnv.authenticatedContext('alice').firestore();
@@ -160,13 +167,30 @@ describe('Firestore Security Rules — Baseline Isolation & Anti-Escalation', ()
       .authenticatedContext('admin-user', { role: 'admin' })
       .firestore();
 
-    // Member can read private circle and request
+    // Member can read private circle, request, and own "I prayed" ledger
     await assertSucceeds(getDoc(doc(aliceDb, 'circles/private-1')));
     await assertSucceeds(getDoc(doc(aliceDb, 'circles/private-1/requests/r1')));
+    await assertSucceeds(
+      getDoc(doc(aliceDb, 'circles/private-1/requests/r1/prayers/alice')),
+    );
 
-    // Non-member cannot read private circle even by knowing exact document ID
+    // Non-member cannot read private circle, requests, or another user's prayed ledger
     await assertFails(getDoc(doc(bobDb, 'circles/private-1')));
     await assertFails(getDoc(doc(bobDb, 'circles/private-1/requests/r1')));
+    await assertFails(
+      getDoc(doc(bobDb, 'circles/private-1/requests/r1/prayers/alice')),
+    );
+
+    // Clients cannot forge requests, prayed records, or read/write circle_invitations
+    await assertFails(
+      setDoc(doc(aliceDb, 'circles/private-1/requests/r2'), { body: 'Forged' }),
+    );
+    await assertFails(
+      setDoc(doc(aliceDb, 'circles/private-1/requests/r1/prayers/alice'), {
+        uid: 'alice',
+      }),
+    );
+    await assertFails(getDoc(doc(aliceDb, 'circle_invitations/hash-abc')));
 
     // Nobody (not even members or client admins) can read or write request_authors
     await assertFails(getDoc(doc(aliceDb, 'circles/private-1/request_authors/r1')));

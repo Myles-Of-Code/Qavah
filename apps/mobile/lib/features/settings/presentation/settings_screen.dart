@@ -345,6 +345,102 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
   }
 
+  Future<void> _toggleGoogleCalendarSync(bool enabled) async {
+    final controller = ref.read(userSettingsControllerProvider);
+    final uid = ref.read(activeUserIdProvider);
+    final googleCal = ref.read(googleCalendarServiceProvider);
+
+    if (!enabled) {
+      final choice = await showDialog<String>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Disable Google Calendar sync?'),
+          content: const Text(
+            'Choose what to do with Qavah events already synced to your Google Calendar.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop('cancel'),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop('keep'),
+              child: const Text('Keep existing events'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop('remove'),
+              child: const Text('Remove Qavah events'),
+            ),
+          ],
+        ),
+      );
+      if (choice == null || choice == 'cancel') return;
+      await googleCal.disableSync(
+        userId: uid,
+        removeCreatedEvents: choice == 'remove',
+      );
+      await controller.update(googleCalendarSyncEnabled: false);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              choice == 'remove'
+                  ? 'Google Calendar sync disabled and Qavah events removed.'
+                  : 'Google Calendar sync disabled; existing events kept.',
+            ),
+          ),
+        );
+      }
+      return;
+    }
+
+    final allow = await QavahPermissionService.showRationaleSheet(
+      context,
+      icon: Icons.event_repeat_outlined,
+      title: 'Connect Google Calendar',
+      message: 'Qavah requests incremental Google Calendar event permission only when you opt in. Your events and active fasts sync without duplicates.',
+      allowLabel: 'Continue with Google',
+    );
+    if (!allow || !mounted) return;
+
+    setState(() => _busy = true);
+    try {
+      final token = await googleCal.authorizeAndGetToken();
+      if (token == null) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Google Calendar authorization was cancelled or unavailable.',
+              ),
+            ),
+          );
+        }
+        return;
+      }
+      final events = ref.read(calendarEventsStreamProvider).value ?? const [];
+      final fasts = ref.read(fastingPlansStreamProvider).value ?? const [];
+      final synced = await googleCal.syncEventsAndFasts(
+        userId: uid,
+        accessToken: token,
+        events: events,
+        fastingPlans: fasts,
+      );
+      await controller.update(googleCalendarSyncEnabled: true);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Synced $synced items to your primary Google Calendar.',
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   void _showAttributionsModal() {
     showModalBottomSheet<void>(
       context: context,
@@ -450,6 +546,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final hapticsEnabled = settings?.hapticsEnabled ?? true;
     final biometricJournalLock = settings?.biometricJournalLock ?? false;
     final deviceCalendarSync = settings?.deviceCalendarSyncEnabled ?? false;
+    final googleCalendarSync = settings?.googleCalendarSyncEnabled ?? false;
+    final aiMoodConsent = settings?.aiMoodConsentOptIn ?? false;
 
     final themeIndex = switch (themeMode) {
       ThemeMode.light => 0,
@@ -700,6 +798,29 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                 onChanged: (v) =>
                                     unawaited(_toggleDeviceCalendarSync(v)),
                               ),
+                              SwitchListTile(
+                                key: const Key(
+                                  'settings_google_calendar_sync_switch',
+                                ),
+                                title: Text(
+                                  'Google Calendar sync',
+                                  style: QavahTypography.titleMd.copyWith(
+                                    color: colors.onSurface,
+                                  ),
+                                ),
+                                subtitle: Text(
+                                  'Incremental OAuth sync of Qavah events and fasts to your Google Calendar',
+                                  style: QavahTypography.bodyMd.copyWith(
+                                    color: colors.onSurfaceVariant,
+                                  ),
+                                ),
+                                value: googleCalendarSync,
+                                onChanged: _busy
+                                    ? null
+                                    : (v) => unawaited(
+                                        _toggleGoogleCalendarSync(v),
+                                      ),
+                              ),
                             ],
                           ),
 
@@ -855,6 +976,27 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                 value: journalCloudSync,
                                 onChanged: (v) => unawaited(
                                   controller.update(journalCloudSyncOptIn: v),
+                                ),
+                              ),
+                              SwitchListTile(
+                                key: const Key(
+                                  'settings_ai_mood_consent_switch',
+                                ),
+                                title: Text(
+                                  'AI pastoral reflections (Mood & Word)',
+                                  style: QavahTypography.titleMd.copyWith(
+                                    color: colors.onSurface,
+                                  ),
+                                ),
+                                subtitle: Text(
+                                  'Off by default. Sends only mood label and 1–10 intensity (never journal text or identity); Bible text always stays verified offline KJV.',
+                                  style: QavahTypography.bodyMd.copyWith(
+                                    color: colors.onSurfaceVariant,
+                                  ),
+                                ),
+                                value: aiMoodConsent,
+                                onChanged: (v) => unawaited(
+                                  controller.update(aiMoodConsentOptIn: v),
                                 ),
                               ),
                               ListTile(

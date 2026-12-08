@@ -2,58 +2,164 @@ import { getApps, initializeApp } from 'firebase-admin/app';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { buildHealthCheckPayload } from './health_check';
 import { purgeUserCloudData } from './delete_account';
+import {
+  handleCreateCircle,
+  handleCreateCircleInvite,
+  handleJoinPublicCircle,
+  handleLeaveCircle,
+  handlePostPrayerRequest,
+  handleRedeemCircleInvite,
+  handleReportPrayerRequest,
+  handleTogglePrayedForRequest,
+} from './prayer_circle';
+import { buildMoodReflectionPayload } from './mood_reflection';
 
 if (getApps().length === 0) {
   initializeApp();
 }
 
-/**
- * Authenticated callable health check used to verify Cloud Functions v2
- * connectivity, App Check verification state, and server timestamps.
- */
-export const healthCheck = onCall(
-  {
-    region: 'us-central1',
-    // App Check is monitored during early dev and enforced in production (Phase 8).
-    enforceAppCheck: process.env.QAVAH_ENFORCE_APP_CHECK === 'true',
-  },
-  async (request) => {
-    if (!request.auth) {
-      throw new HttpsError(
-        'unauthenticated',
-        'Authentication is required to call healthCheck.',
-      );
-    }
+const callableOptions = {
+  region: 'us-central1',
+  enforceAppCheck: process.env.QAVAH_ENFORCE_APP_CHECK === 'true',
+};
 
-    return buildHealthCheckPayload({
-      uid: request.auth.uid,
-      appCheckVerified: Boolean(request.app),
-      environment: process.env.QAVAH_ENV ?? 'dev',
-    });
-  },
-);
+function requireAuth(auth: { uid: string; token: Record<string, unknown> } | undefined): {
+  uid: string;
+  displayName: string;
+} {
+  if (!auth) {
+    throw new HttpsError('unauthenticated', 'Authentication is required.');
+  }
+  const name = typeof auth.token.name === 'string' ? auth.token.name : '';
+  return { uid: auth.uid, displayName: name };
+}
 
-/**
- * Trusted server-side account data purge callable.
- *
- * Deletes the authenticated caller's Firestore documents under `users/{uid}`
- * (including private subcollections) and any user-owned Storage files before
- * the client deletes the Firebase Auth credential.
- */
-export const deleteUserAccountData = onCall(
-  {
-    region: 'us-central1',
-    enforceAppCheck: process.env.QAVAH_ENFORCE_APP_CHECK === 'true',
-  },
-  async (request) => {
-    if (!request.auth) {
-      throw new HttpsError(
-        'unauthenticated',
-        'Authentication is required to delete account data.',
-      );
-    }
+export const healthCheck = onCall(callableOptions, async (request) => {
+  const { uid } = requireAuth(request.auth);
+  return buildHealthCheckPayload({
+    uid,
+    appCheckVerified: Boolean(request.app),
+    environment: process.env.QAVAH_ENV ?? 'dev',
+  });
+});
 
-    const result = await purgeUserCloudData(request.auth.uid);
-    return result;
-  },
-);
+export const deleteUserAccountData = onCall(callableOptions, async (request) => {
+  const { uid } = requireAuth(request.auth);
+  return purgeUserCloudData(uid);
+});
+
+// =============================================================================
+// Phase 6 — Prayer Circle Callables (Server-Enforced Anonymity & Rate Limits)
+// =============================================================================
+
+export const createCircle = onCall(callableOptions, async (request) => {
+  const { uid, displayName } = requireAuth(request.auth);
+  const data = (request.data ?? {}) as Record<string, unknown>;
+  return handleCreateCircle({
+    uid,
+    displayName,
+    name: data.name,
+    description: data.description,
+    visibility: data.visibility,
+  });
+});
+
+export const createCircleInvite = onCall(callableOptions, async (request) => {
+  const { uid } = requireAuth(request.auth);
+  const data = (request.data ?? {}) as Record<string, unknown>;
+  return handleCreateCircleInvite({
+    uid,
+    circleId: data.circleId,
+    expiresInHours: data.expiresInHours,
+  });
+});
+
+export const redeemCircleInvite = onCall(callableOptions, async (request) => {
+  const { uid, displayName } = requireAuth(request.auth);
+  const data = (request.data ?? {}) as Record<string, unknown>;
+  return handleRedeemCircleInvite({
+    uid,
+    displayName,
+    inviteCode: data.inviteCode,
+  });
+});
+
+export const joinPublicCircle = onCall(callableOptions, async (request) => {
+  const { uid, displayName } = requireAuth(request.auth);
+  const data = (request.data ?? {}) as Record<string, unknown>;
+  return handleJoinPublicCircle({
+    uid,
+    displayName,
+    circleId: data.circleId,
+  });
+});
+
+export const leaveCircle = onCall(callableOptions, async (request) => {
+  const { uid } = requireAuth(request.auth);
+  const data = (request.data ?? {}) as Record<string, unknown>;
+  return handleLeaveCircle({
+    uid,
+    circleId: data.circleId,
+  });
+});
+
+export const postPrayerRequest = onCall(callableOptions, async (request) => {
+  const { uid, displayName } = requireAuth(request.auth);
+  const data = (request.data ?? {}) as Record<string, unknown>;
+  return handlePostPrayerRequest({
+    uid,
+    displayName,
+    circleId: data.circleId,
+    body: data.body,
+    isAnonymous: data.isAnonymous,
+  });
+});
+
+export const togglePrayedForRequest = onCall(callableOptions, async (request) => {
+  const { uid } = requireAuth(request.auth);
+  const data = (request.data ?? {}) as Record<string, unknown>;
+  return handleTogglePrayedForRequest({
+    uid,
+    circleId: data.circleId,
+    requestId: data.requestId,
+  });
+});
+
+export const reportPrayerRequest = onCall(callableOptions, async (request) => {
+  const { uid } = requireAuth(request.auth);
+  const data = (request.data ?? {}) as Record<string, unknown>;
+  return handleReportPrayerRequest({
+    uid,
+    circleId: data.circleId,
+    requestId: data.requestId,
+    reason: data.reason,
+  });
+});
+
+// =============================================================================
+// Phase 6 — Optional Opt-In Layer 2 Mood Reflection (Zero AI Bible Text)
+// =============================================================================
+
+export const generateMoodReflection = onCall(callableOptions, async (request) => {
+  requireAuth(request.auth);
+  const data = (request.data ?? {}) as Record<string, unknown>;
+  const moodKey = typeof data.moodKey === 'string' ? data.moodKey : 'peaceful';
+  const intensity =
+    typeof data.intensity === 'number'
+      ? Math.min(10, Math.max(1, Math.round(data.intensity)))
+      : 5;
+  const scriptureRef =
+    typeof data.scriptureRef === 'string' ? data.scriptureRef : '';
+
+  // Layer 2 external AI provider hook only activates when explicitly configured
+  // via server-side secret `QAVAH_AI_ENABLED=true`. Always falls back to curated
+  // Layer 1 pastoral reflection without ever generating Scripture text.
+  const aiEnabled = process.env.QAVAH_AI_ENABLED === 'true';
+  return buildMoodReflectionPayload({
+    moodKey,
+    intensity,
+    scriptureRef,
+    aiEnabled,
+    aiCandidateText: null,
+  });
+});
