@@ -1,8 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:qavah_core/qavah_core.dart';
 import 'package:qavah_mobile/app/feature_providers.dart';
+import 'package:qavah_mobile/app/native_providers.dart';
 import 'package:qavah_mobile/core/database/qavah_database.dart';
+import 'package:qavah_mobile/core/native/chime_audio_service.dart';
+import 'package:qavah_mobile/core/native/permission_service.dart';
+import 'package:qavah_mobile/core/native/qavah_haptics.dart';
 import 'package:qavah_mobile/core/theme/qavah_colors.dart';
 import 'package:qavah_mobile/core/theme/qavah_tokens.dart';
 import 'package:qavah_mobile/core/theme/qavah_typography.dart';
@@ -47,13 +53,6 @@ class _PrayerEditorSheetState extends ConsumerState<_PrayerEditorSheet> {
     (value: 'weekends', label: 'Weekends'),
     (value: 'weekly', label: 'Weekly'),
     (value: 'once', label: 'Once'),
-  ];
-
-  static const List<({String key, String label})> _sounds = [
-    (key: 'gentle_chime', label: 'Gentle Chime'),
-    (key: 'soft_harp', label: 'Soft Harp'),
-    (key: 'still_waters', label: 'Still Waters'),
-    (key: 'morning_bell', label: 'Morning Bell'),
   ];
 
   @override
@@ -104,6 +103,30 @@ class _PrayerEditorSheetState extends ConsumerState<_PrayerEditorSheet> {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     setState(() => _saving = true);
     try {
+      if (_reminderEnabled) {
+        final permService = ref.read(permissionServiceProvider);
+        final status = await permService.checkNotifications();
+        if (status != QavahPermissionOutcome.granted && mounted) {
+          final openSettings =
+              status == QavahPermissionOutcome.permanentlyDenied;
+          final allow = await QavahPermissionService.showRationaleSheet(
+            context,
+            icon: Icons.notifications_outlined,
+            title: 'Allow prayer reminders',
+            message: 'Qavah schedules a gentle Android notification for your prayer times with your chosen chime.',
+            allowLabel: 'Allow notifications',
+            openSettingsInstead: openSettings,
+          );
+          if (allow) {
+            if (openSettings) {
+              await permService.openAndroidAppSettings();
+            } else {
+              await permService.requestNotifications();
+            }
+          }
+        }
+      }
+
       final uid = ref.read(activeUserIdProvider);
       await ref
           .read(prayerRepositoryProvider)
@@ -119,6 +142,9 @@ class _PrayerEditorSheetState extends ConsumerState<_PrayerEditorSheet> {
             soundKey: _soundKey,
             reminderEnabled: _reminderEnabled,
           );
+      unawaited(
+        QavahHaptics.confirm(enabled: ref.read(hapticsEnabledProvider)),
+      );
       if (mounted) {
         Navigator.of(context).pop();
       }
@@ -242,7 +268,9 @@ class _PrayerEditorSheetState extends ConsumerState<_PrayerEditorSheet> {
                   ),
                 ),
                 subtitle: Text(
-                  'Schedules a single alert $_reminderMinutes min before (OS alarm wired in Phase 5).',
+                  _reminderMinutes == 0
+                      ? 'Schedules an Android alert right at prayer time.'
+                      : 'Schedules an Android alert $_reminderMinutes min before.',
                   style: QavahTypography.labelSm.copyWith(
                     color: colors.onSurfaceVariant,
                   ),
@@ -267,12 +295,26 @@ class _PrayerEditorSheetState extends ConsumerState<_PrayerEditorSheet> {
                 Wrap(
                   spacing: QavahSpacing.gutterXs,
                   runSpacing: QavahSpacing.gutterXs,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    for (final s in _sounds)
+                    for (final c in QavahChimeCatalog.chimes)
                       QavahChip(
-                        label: s.label,
-                        selected: _soundKey == s.key,
-                        onTap: () => setState(() => _soundKey = s.key),
+                        label: c.label,
+                        icon: c.isSilent
+                            ? Icons.notifications_off_outlined
+                            : Icons.music_note_outlined,
+                        selected: _soundKey == c.key,
+                        onTap: () {
+                          setState(() => _soundKey = c.key);
+                          unawaited(
+                            QavahHaptics.selection(
+                              enabled: ref.read(hapticsEnabledProvider),
+                            ),
+                          );
+                          unawaited(
+                            ref.read(chimeAudioServiceProvider).preview(c.key),
+                          );
+                        },
                       ),
                   ],
                 ),

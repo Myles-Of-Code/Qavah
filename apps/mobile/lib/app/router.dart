@@ -11,6 +11,7 @@ import 'package:qavah_mobile/features/auth/presentation/phase2_auth_gate.dart';
 import 'package:qavah_mobile/features/bible/presentation/bible_screen.dart';
 import 'package:qavah_mobile/features/calendar/presentation/calendar_journal_screen.dart';
 import 'package:qavah_mobile/features/home/presentation/home_screen.dart';
+import 'package:qavah_mobile/features/notifications/presentation/notifications_screen.dart';
 import 'package:qavah_mobile/features/prayer/presentation/prayer_fasting_screen.dart';
 import 'package:qavah_mobile/features/profile/presentation/profile_screen.dart';
 import 'package:qavah_mobile/features/settings/presentation/settings_screen.dart';
@@ -150,12 +151,7 @@ final qavahRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: QavahRoutes.notifications,
-        builder: (context, state) => const ContextualFoundationScreen(
-          title: 'Notifications',
-          icon: Icons.notifications_none,
-          emptyTitle: 'No notifications yet',
-          emptyMessage: 'Scheduled Android prayer, fasting, and meditation reminders will appear here in Phase 5.',
-        ),
+        builder: (context, state) => const NotificationsScreen(),
       ),
       GoRoute(
         path: QavahRoutes.profile,

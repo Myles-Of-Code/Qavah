@@ -117,6 +117,8 @@ class UserSettingsController {
     bool? journalCloudSyncOptIn,
     bool? hapticsEnabled,
     bool? notificationsEnabled,
+    bool? biometricJournalLock,
+    bool? deviceCalendarSyncEnabled,
   }) async {
     final existing = await _db.getSettings(_key);
     final now = DateTime.now().toUtc().millisecondsSinceEpoch;
@@ -140,7 +142,9 @@ class UserSettingsController {
         hapticsEnabled: Value(
           hapticsEnabled ?? existing?.hapticsEnabled ?? true,
         ),
-        biometricJournalLock: Value(existing?.biometricJournalLock ?? false),
+        biometricJournalLock: Value(
+          biometricJournalLock ?? existing?.biometricJournalLock ?? false,
+        ),
         journalCloudSyncOptIn: Value(
           journalCloudSyncOptIn ?? existing?.journalCloudSyncOptIn ?? false,
         ),
@@ -149,7 +153,9 @@ class UserSettingsController {
           existing?.googleCalendarSyncEnabled ?? false,
         ),
         deviceCalendarSyncEnabled: Value(
-          existing?.deviceCalendarSyncEnabled ?? false,
+          deviceCalendarSyncEnabled ??
+              existing?.deviceCalendarSyncEnabled ??
+              false,
         ),
         updatedAt: Value(now),
       ),

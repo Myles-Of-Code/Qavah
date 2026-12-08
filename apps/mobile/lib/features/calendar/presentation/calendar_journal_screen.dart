@@ -4,7 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:qavah_core/qavah_core.dart';
 import 'package:qavah_mobile/app/feature_providers.dart';
+import 'package:qavah_mobile/app/native_providers.dart';
 import 'package:qavah_mobile/core/database/qavah_database.dart';
+import 'package:qavah_mobile/core/native/qavah_haptics.dart';
 import 'package:qavah_mobile/core/theme/qavah_colors.dart';
 import 'package:qavah_mobile/core/theme/qavah_tokens.dart';
 import 'package:qavah_mobile/core/theme/qavah_typography.dart';
@@ -137,6 +139,9 @@ class _CalendarJournalScreenState extends ConsumerState<CalendarJournalScreen> {
     final settings = ref.watch(userSettingsProvider).value;
     final firstDayOfWeek = settings?.firstDayOfWeek ?? 1;
     final cloudSync = settings?.journalCloudSyncOptIn ?? false;
+    final biometricLockEnabled = settings?.biometricJournalLock ?? false;
+    final journalUnlocked = ref.watch(journalUnlockedProvider);
+    final isJournalLocked = biometricLockEnabled && !journalUnlocked;
 
     final prayers = ref.watch(prayersStreamProvider).value ?? const <Prayer>[];
     final exceptions =
@@ -547,92 +552,136 @@ class _CalendarJournalScreenState extends ConsumerState<CalendarJournalScreen> {
                         ],
                       ),
                     ),
-                    QavahPillButton(
-                      key: const Key('journal_new_entry_button'),
-                      label: 'New entry',
-                      icon: Icons.edit_outlined,
-                      compact: true,
-                      onPressed: () => unawaited(_openJournalSheet()),
-                    ),
+                    if (biometricLockEnabled && journalUnlocked)
+                      IconButton(
+                        tooltip: 'Lock journal',
+                        onPressed: () {
+                          unawaited(
+                            QavahHaptics.selection(
+                              enabled: ref.read(hapticsEnabledProvider),
+                            ),
+                          );
+                          ref.read(journalUnlockedProvider.notifier).lock();
+                        },
+                        icon: Icon(
+                          Icons.lock_outline,
+                          size: 20,
+                          color: colors.onSurfaceVariant,
+                        ),
+                      ),
+                    if (!isJournalLocked)
+                      QavahPillButton(
+                        key: const Key('journal_new_entry_button'),
+                        label: 'New entry',
+                        icon: Icons.edit_outlined,
+                        compact: true,
+                        onPressed: () => unawaited(_openJournalSheet()),
+                      ),
                   ],
                 ),
                 const SizedBox(height: QavahSpacing.gutterMd),
 
-                // Live Search Input
-                TextField(
-                  key: const Key('journal_search_field'),
-                  controller: _searchController,
-                  onChanged: (value) => setState(() => _searchQuery = value),
-                  decoration: InputDecoration(
-                    hintText: 'Search reflections or Scripture references…',
-                    prefixIcon: const Icon(Icons.search, size: 20),
-                    suffixIcon: _searchQuery.isEmpty
-                        ? null
-                        : IconButton(
-                            icon: const Icon(Icons.close, size: 18),
-                            onPressed: () {
-                              _searchController.clear();
-                              setState(() => _searchQuery = '');
+                if (isJournalLocked)
+                  QavahEmptyState(
+                    key: const Key('journal_biometric_locked_card'),
+                    icon: Icons.fingerprint,
+                    title: 'Private journal is locked',
+                    message: 'Authenticate with your fingerprint, face, or device PIN to view and write private reflections.',
+                    actionLabel: 'Unlock journal',
+                    onAction: () async {
+                      final ok = await ref
+                          .read(biometricLockServiceProvider)
+                          .authenticate(
+                            reason: 'Unlock your Qavah Private Journal',
+                          );
+                      if (ok && mounted) {
+                        unawaited(
+                          QavahHaptics.confirm(
+                            enabled: ref.read(hapticsEnabledProvider),
+                          ),
+                        );
+                        ref.read(journalUnlockedProvider.notifier).unlock();
+                      }
+                    },
+                  )
+                else ...[
+                  // Live Search Input
+                  TextField(
+                    key: const Key('journal_search_field'),
+                    controller: _searchController,
+                    onChanged: (value) => setState(() => _searchQuery = value),
+                    decoration: InputDecoration(
+                      hintText: 'Search reflections or Scripture references…',
+                      prefixIcon: const Icon(Icons.search, size: 20),
+                      suffixIcon: _searchQuery.isEmpty
+                          ? null
+                          : IconButton(
+                              icon: const Icon(Icons.close, size: 18),
+                              onPressed: () {
+                                _searchController.clear();
+                                setState(() => _searchQuery = '');
+                              },
+                            ),
+                    ),
+                  ),
+                  const SizedBox(height: QavahSpacing.gutterMd),
+
+                  if (journalEntries.isEmpty)
+                    QavahEmptyState(
+                      icon: Icons.menu_book_outlined,
+                      title: _searchQuery.isEmpty
+                          ? 'Your private journal is empty'
+                          : 'No matching reflections',
+                      message: _searchQuery.isEmpty
+                          ? 'Reflections stay private on your device by default. Link them to prayers, fasts, or Scripture whenever helpful.'
+                          : 'Try another word or clear the search filter.',
+                      actionLabel: _searchQuery.isEmpty
+                          ? 'Write first entry'
+                          : null,
+                      onAction: _searchQuery.isEmpty
+                          ? () => unawaited(_openJournalSheet())
+                          : null,
+                    )
+                  else
+                    Column(
+                      children: [
+                        for (var i = 0; i < journalEntries.length; i++) ...[
+                          _JournalEntryCard(
+                            entry: journalEntries[i],
+                            linkedPrayerTitle:
+                                journalEntries[i].linkedPrayerId != null
+                                ? prayerById[journalEntries[i].linkedPrayerId!]
+                                      ?.title
+                                : null,
+                            linkedFastTitle:
+                                journalEntries[i].linkedFastingPlanId != null
+                                ? fastById[journalEntries[i]
+                                          .linkedFastingPlanId!]
+                                      ?.title
+                                : null,
+                            onTap: () => unawaited(
+                              _openJournalSheet(existing: journalEntries[i]),
+                            ),
+                            onExport: () {
+                              final text = ref
+                                  .read(journalRepositoryProvider)
+                                  .formatEntryForExport(journalEntries[i]);
+                              unawaited(
+                                SharePlus.instance.share(
+                                  ShareParams(
+                                    text: text,
+                                    subject: journalEntries[i].title,
+                                  ),
+                                ),
+                              );
                             },
                           ),
-                  ),
-                ),
-                const SizedBox(height: QavahSpacing.gutterMd),
-
-                if (journalEntries.isEmpty)
-                  QavahEmptyState(
-                    icon: Icons.menu_book_outlined,
-                    title: _searchQuery.isEmpty
-                        ? 'Your private journal is empty'
-                        : 'No matching reflections',
-                    message: _searchQuery.isEmpty
-                        ? 'Reflections stay private on your device by default. Link them to prayers, fasts, or Scripture whenever helpful.'
-                        : 'Try another word or clear the search filter.',
-                    actionLabel: _searchQuery.isEmpty
-                        ? 'Write first entry'
-                        : null,
-                    onAction: _searchQuery.isEmpty
-                        ? () => unawaited(_openJournalSheet())
-                        : null,
-                  )
-                else
-                  Column(
-                    children: [
-                      for (var i = 0; i < journalEntries.length; i++) ...[
-                        _JournalEntryCard(
-                          entry: journalEntries[i],
-                          linkedPrayerTitle:
-                              journalEntries[i].linkedPrayerId != null
-                              ? prayerById[journalEntries[i].linkedPrayerId!]
-                                    ?.title
-                              : null,
-                          linkedFastTitle:
-                              journalEntries[i].linkedFastingPlanId != null
-                              ? fastById[journalEntries[i].linkedFastingPlanId!]
-                                    ?.title
-                              : null,
-                          onTap: () => unawaited(
-                            _openJournalSheet(existing: journalEntries[i]),
-                          ),
-                          onExport: () {
-                            final text = ref
-                                .read(journalRepositoryProvider)
-                                .formatEntryForExport(journalEntries[i]);
-                            unawaited(
-                              SharePlus.instance.share(
-                                ShareParams(
-                                  text: text,
-                                  subject: journalEntries[i].title,
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                        if (i < journalEntries.length - 1)
-                          const SizedBox(height: QavahSpacing.gutterSm),
+                          if (i < journalEntries.length - 1)
+                            const SizedBox(height: QavahSpacing.gutterSm),
+                        ],
                       ],
-                    ],
-                  ),
+                    ),
+                ],
               ],
             ),
           ),

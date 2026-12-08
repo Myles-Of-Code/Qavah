@@ -5,9 +5,11 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:qavah_core/qavah_core.dart';
 import 'package:qavah_mobile/app/feature_providers.dart';
+import 'package:qavah_mobile/app/native_providers.dart';
 import 'package:qavah_mobile/app/providers.dart';
 import 'package:qavah_mobile/app/router.dart';
 import 'package:qavah_mobile/core/database/qavah_database.dart';
+import 'package:qavah_mobile/core/native/qavah_haptics.dart';
 import 'package:qavah_mobile/core/theme/qavah_colors.dart';
 import 'package:qavah_mobile/core/theme/qavah_tokens.dart';
 import 'package:qavah_mobile/core/theme/qavah_typography.dart';
@@ -269,6 +271,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   ),
                   onToggleComplete: (prayerId, dateIso) async {
                     final uid = ref.read(activeUserIdProvider);
+                    unawaited(
+                      QavahHaptics.confirm(
+                        enabled: ref.read(hapticsEnabledProvider),
+                      ),
+                    );
                     await ref
                         .read(prayerRepositoryProvider)
                         .toggleCompletion(

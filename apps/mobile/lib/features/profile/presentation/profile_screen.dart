@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:qavah_core/qavah_core.dart';
 import 'package:qavah_mobile/app/feature_providers.dart';
+import 'package:qavah_mobile/app/native_providers.dart';
 import 'package:qavah_mobile/app/providers.dart';
 import 'package:qavah_mobile/app/router.dart';
 import 'package:qavah_mobile/core/database/qavah_database.dart';
@@ -513,6 +514,16 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                   ),
                                 ),
                                 onTap: () async {
+                                  unawaited(
+                                    ref
+                                        .read(widgetSyncServiceProvider)
+                                        .clearSnapshot(),
+                                  );
+                                  unawaited(
+                                    ref
+                                        .read(notificationServiceProvider)
+                                        .cancelAll(),
+                                  );
                                   final repo = ref.read(authRepositoryProvider);
                                   if (repo != null) {
                                     await repo.signOut();

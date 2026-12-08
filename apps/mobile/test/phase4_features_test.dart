@@ -350,7 +350,7 @@ void main() {
     testWidgets(
       'SettingsScreen persists verse numbers and journal cloud sync',
       (tester) async {
-        tester.view.physicalSize = const Size(420, 1400);
+        tester.view.physicalSize = const Size(420, 2200);
         tester.view.devicePixelRatio = 1.0;
         addTearDown(() {
           tester.view.resetPhysicalSize();

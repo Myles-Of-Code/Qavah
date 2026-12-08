@@ -6,7 +6,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:qavah_mobile/app/feature_providers.dart';
+import 'package:qavah_mobile/app/native_providers.dart';
 import 'package:qavah_mobile/app/providers.dart';
+import 'package:qavah_mobile/core/native/chime_audio_service.dart';
+import 'package:qavah_mobile/core/native/device_calendar_service.dart';
+import 'package:qavah_mobile/core/native/permission_service.dart';
+import 'package:qavah_mobile/core/native/qavah_haptics.dart';
 import 'package:qavah_mobile/core/theme/qavah_colors.dart';
 import 'package:qavah_mobile/core/theme/qavah_tokens.dart';
 import 'package:qavah_mobile/core/theme/qavah_typography.dart';
@@ -151,6 +156,195 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
   }
 
+  Future<void> _toggleNotifications(bool enabled) async {
+    final controller = ref.read(userSettingsControllerProvider);
+    if (!enabled) {
+      await controller.update(notificationsEnabled: false);
+      await ref.read(notificationServiceProvider).cancelAll();
+      return;
+    }
+    final perm = ref.read(permissionServiceProvider);
+    final current = await perm.checkNotifications();
+    if (current != QavahPermissionOutcome.granted && mounted) {
+      final openSettings = current == QavahPermissionOutcome.permanentlyDenied;
+      final allow = await QavahPermissionService.showRationaleSheet(
+        context,
+        icon: Icons.notifications_outlined,
+        title: 'Enable spiritual reminders',
+        message: 'Qavah schedules calm local Android notifications for your prayers, active fasting check-ins, and meditations.',
+        allowLabel: 'Allow notifications',
+        openSettingsInstead: openSettings,
+      );
+      if (!allow) return;
+      if (openSettings) {
+        await perm.openAndroidAppSettings();
+        return;
+      }
+      final res = await perm.requestNotifications();
+      if (res != QavahPermissionOutcome.granted) return;
+    }
+    await controller.update(notificationsEnabled: true);
+    await ref.read(nativeSyncCoordinatorProvider).syncNotificationsAndWidget();
+  }
+
+  Future<void> _toggleBiometricLock(bool enabled) async {
+    final controller = ref.read(userSettingsControllerProvider);
+    final bio = ref.read(biometricLockServiceProvider);
+    if (!enabled) {
+      await controller.update(biometricJournalLock: false);
+      ref.read(journalUnlockedProvider.notifier).unlock();
+      return;
+    }
+    final available = await bio.isDeviceAuthAvailable();
+    if (!available) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'No screen lock or biometrics configured on this Android device.',
+            ),
+          ),
+        );
+      }
+      return;
+    }
+    final verified = await bio.authenticate(
+      reason: 'Confirm biometrics to lock your Private Journal',
+    );
+    if (verified) {
+      await controller.update(biometricJournalLock: true);
+      ref.read(journalUnlockedProvider.notifier).unlock();
+    }
+  }
+
+  Future<void> _toggleDeviceCalendarSync(bool enabled) async {
+    final controller = ref.read(userSettingsControllerProvider);
+    final uid = ref.read(activeUserIdProvider);
+    final calService = ref.read(deviceCalendarServiceProvider);
+
+    if (!enabled) {
+      final choice = await showDialog<String>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Disable Android Calendar sync?'),
+          content: const Text(
+            'Choose what to do with Qavah events already synced to your Android Device Calendar.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop('cancel'),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop('keep'),
+              child: const Text('Keep existing events'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop('remove'),
+              child: const Text('Remove Qavah events'),
+            ),
+          ],
+        ),
+      );
+      if (choice == null || choice == 'cancel') return;
+      await calService.disableSync(
+        userId: uid,
+        removeCreatedEvents: choice == 'remove',
+      );
+      await controller.update(deviceCalendarSyncEnabled: false);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              choice == 'remove'
+                  ? 'Calendar sync disabled and Qavah-created events removed.'
+                  : 'Calendar sync disabled; existing events kept on device.',
+            ),
+          ),
+        );
+      }
+      return;
+    }
+
+    final perm = ref.read(permissionServiceProvider);
+    var status = await perm.checkCalendar();
+    if (status != QavahPermissionOutcome.granted && mounted) {
+      final openSettings = status == QavahPermissionOutcome.permanentlyDenied;
+      final allow = await QavahPermissionService.showRationaleSheet(
+        context,
+        icon: Icons.calendar_month_outlined,
+        title: 'Sync with Android Calendar',
+        message: 'Qavah can place your personal spiritual calendar events and active fasting plans into a device calendar you choose without creating duplicates.',
+        allowLabel: 'Allow calendar access',
+        openSettingsInstead: openSettings,
+      );
+      if (!allow) return;
+      if (openSettings) {
+        await perm.openAndroidAppSettings();
+        return;
+      }
+      status = await perm.requestCalendar();
+      if (status != QavahPermissionOutcome.granted) return;
+    }
+
+    final calendars = await calService.listWritableCalendars();
+    if (!mounted) return;
+    if (calendars.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('No writable Android device calendars found.'),
+        ),
+      );
+      return;
+    }
+
+    final chosen = await showModalBottomSheet<AndroidCalendarInfo>(
+      context: context,
+      useSafeArea: true,
+      builder: (ctx) {
+        final colors = QavahColors.of(ctx);
+        return Padding(
+          padding: const EdgeInsets.all(QavahSpacing.gutterXl),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Choose device calendar',
+                style: QavahTypography.headlineMd.copyWith(
+                  color: colors.onSurface,
+                ),
+              ),
+              const SizedBox(height: QavahSpacing.gutterMd),
+              for (final cal in calendars)
+                ListTile(
+                  title: Text(cal.name),
+                  subtitle: Text(cal.accountName),
+                  onTap: () => Navigator.of(ctx).pop(cal),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+    if (chosen == null) return;
+
+    final events = ref.read(calendarEventsStreamProvider).value ?? const [];
+    final fasts = ref.read(fastingPlansStreamProvider).value ?? const [];
+    final syncedCount = await calService.syncToDeviceCalendar(
+      userId: uid,
+      calendarId: chosen.id,
+      events: events,
+      fastingPlans: fasts,
+    );
+    await controller.update(deviceCalendarSyncEnabled: true);
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Synced $syncedCount items to ${chosen.name}.')),
+      );
+    }
+  }
+
   void _showAttributionsModal() {
     showModalBottomSheet<void>(
       context: context,
@@ -212,6 +406,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   color: colors.onSurfaceVariant,
                 ),
               ),
+              const SizedBox(height: QavahSpacing.gutterMd),
+              Text(
+                'Reminder Chime Audio',
+                style: QavahTypography.titleMd.copyWith(
+                  color: colors.onSurface,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                'Gentle Chime, Morning Bell, Soft Harp, and Quiet Bowl are original synthesized Qavah audio assets dedicated under CC0 1.0 Universal.',
+                style: QavahTypography.bodyMd.copyWith(
+                  color: colors.onSurfaceVariant,
+                ),
+              ),
               const SizedBox(height: QavahSpacing.gutterLg),
               QavahPillButton(
                 label: 'Close',
@@ -238,6 +446,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final showVerseNumbers = settings?.showVerseNumbers ?? true;
     final firstDayOfWeek = settings?.firstDayOfWeek ?? 1;
     final journalCloudSync = settings?.journalCloudSyncOptIn ?? false;
+    final notificationsEnabled = settings?.notificationsEnabled ?? true;
+    final hapticsEnabled = settings?.hapticsEnabled ?? true;
+    final biometricJournalLock = settings?.biometricJournalLock ?? false;
+    final deviceCalendarSync = settings?.deviceCalendarSyncEnabled ?? false;
 
     final themeIndex = switch (themeMode) {
       ThemeMode.light => 0,
@@ -464,6 +676,151 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                 firstDayOfWeek: index == 1 ? 7 : 1,
                               ),
                             ),
+                          ),
+                          const SizedBox(height: QavahSpacing.gutterSm),
+                          QavahListGroup(
+                            children: [
+                              SwitchListTile(
+                                key: const Key(
+                                  'settings_device_calendar_sync_switch',
+                                ),
+                                title: Text(
+                                  'Android Device Calendar sync',
+                                  style: QavahTypography.titleMd.copyWith(
+                                    color: colors.onSurface,
+                                  ),
+                                ),
+                                subtitle: Text(
+                                  'Sync Qavah events and active fasts into an Android calendar without duplicates',
+                                  style: QavahTypography.bodyMd.copyWith(
+                                    color: colors.onSurfaceVariant,
+                                  ),
+                                ),
+                                value: deviceCalendarSync,
+                                onChanged: (v) =>
+                                    unawaited(_toggleDeviceCalendarSync(v)),
+                              ),
+                            ],
+                          ),
+
+                          const SizedBox(height: QavahSpacing.gutterXl),
+
+                          // Notifications & Device Capabilities
+                          Text(
+                            'NOTIFICATIONS & DEVICE',
+                            style: QavahTypography.labelSm.copyWith(
+                              color: colors.onSurfaceVariant,
+                              letterSpacing: 0.8,
+                            ),
+                          ),
+                          const SizedBox(height: QavahSpacing.gutterSm),
+                          QavahListGroup(
+                            children: [
+                              SwitchListTile(
+                                key: const Key('settings_notifications_switch'),
+                                title: Text(
+                                  'Prayer & fasting reminders',
+                                  style: QavahTypography.titleMd.copyWith(
+                                    color: colors.onSurface,
+                                  ),
+                                ),
+                                subtitle: Text(
+                                  'Local Android alarms with bundled CC0 chimes',
+                                  style: QavahTypography.bodyMd.copyWith(
+                                    color: colors.onSurfaceVariant,
+                                  ),
+                                ),
+                                value: notificationsEnabled,
+                                onChanged: (v) =>
+                                    unawaited(_toggleNotifications(v)),
+                              ),
+                              ListTile(
+                                leading: Icon(
+                                  Icons.music_note_outlined,
+                                  color: colors.onSurface,
+                                ),
+                                title: Text(
+                                  'Preview reminder chimes',
+                                  style: QavahTypography.titleMd.copyWith(
+                                    color: colors.onSurface,
+                                  ),
+                                ),
+                                subtitle: Wrap(
+                                  spacing: QavahSpacing.gutterXs,
+                                  runSpacing: QavahSpacing.gutterXs,
+                                  children: [
+                                    for (final c
+                                        in QavahChimeCatalog.chimes.where(
+                                          (x) => !x.isSilent,
+                                        ))
+                                      ActionChip(
+                                        label: Text(
+                                          c.label,
+                                          style: QavahTypography.labelSm,
+                                        ),
+                                        onPressed: () {
+                                          unawaited(
+                                            QavahHaptics.selection(
+                                              enabled: hapticsEnabled,
+                                            ),
+                                          );
+                                          unawaited(
+                                            ref
+                                                .read(chimeAudioServiceProvider)
+                                                .preview(c.key),
+                                          );
+                                        },
+                                      ),
+                                  ],
+                                ),
+                              ),
+                              SwitchListTile(
+                                key: const Key('settings_haptics_switch'),
+                                title: Text(
+                                  'Haptic feedback',
+                                  style: QavahTypography.titleMd.copyWith(
+                                    color: colors.onSurface,
+                                  ),
+                                ),
+                                subtitle: Text(
+                                  'Subtle tactile confirmation on completions and bookmarks',
+                                  style: QavahTypography.bodyMd.copyWith(
+                                    color: colors.onSurfaceVariant,
+                                  ),
+                                ),
+                                value: hapticsEnabled,
+                                onChanged: (v) {
+                                  unawaited(
+                                    controller.update(hapticsEnabled: v),
+                                  );
+                                  if (v) {
+                                    unawaited(
+                                      QavahHaptics.confirm(enabled: true),
+                                    );
+                                  }
+                                },
+                              ),
+                              SwitchListTile(
+                                key: const Key(
+                                  'settings_biometric_lock_switch',
+                                ),
+                                title: Text(
+                                  'Lock Private Journal with biometrics',
+                                  style: QavahTypography.titleMd.copyWith(
+                                    color: colors.onSurface,
+                                  ),
+                                ),
+                                subtitle: Text(
+                                  'Requires fingerprint, face, or device PIN; auto-locks when leaving Qavah',
+                                  style: QavahTypography.bodyMd.copyWith(
+                                    color: colors.onSurfaceVariant,
+                                  ),
+                                ),
+                                value: biometricJournalLock,
+                                onChanged: (v) =>
+                                    unawaited(_toggleBiometricLock(v)),
+                              ),
+                            ],
                           ),
 
                           const SizedBox(height: QavahSpacing.gutterXl),
