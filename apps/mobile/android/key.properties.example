@@ -1,0 +1,10 @@
+# Copy this file to `apps/mobile/android/key.properties` (strictly gitignored)
+# and fill in your local Android Upload Keystore credentials before running
+# `flutter build appbundle --release`.
+#
+# NEVER commit `key.properties` or `*.jks` files to version control.
+
+storePassword=REPLACE_WITH_KEYSTORE_PASSWORD
+keyPassword=REPLACE_WITH_KEY_PASSWORD
+keyAlias=qavah-upload
+storeFile=../upload-keystore.jks

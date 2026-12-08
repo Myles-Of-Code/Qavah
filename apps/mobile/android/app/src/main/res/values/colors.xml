@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="qavah_ic_launcher_bg">#0A0A0C</color>
+    <color name="qavah_splash_bg_light">#FFFFFF</color>
+    <color name="qavah_splash_bg_dark">#0A0A0C</color>
+</resources>
