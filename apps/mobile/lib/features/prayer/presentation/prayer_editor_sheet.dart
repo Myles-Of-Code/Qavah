@@ -13,7 +13,7 @@ import 'package:qavah_mobile/core/theme/qavah_colors.dart';
 import 'package:qavah_mobile/core/theme/qavah_tokens.dart';
 import 'package:qavah_mobile/core/theme/qavah_typography.dart';
 import 'package:qavah_mobile/core/widgets/qavah_chip.dart';
-import 'package:qavah_mobile/core/widgets/qavah_pill_button.dart';
+import 'package:qavah_mobile/core/widgets/qavah_editor_sheet_frame.dart';
 
 /// Monochrome bottom sheet for creating or editing a Prayer session with full
 /// recurrence rules, optional end date, and unified reminder lead/sound settings.
@@ -158,179 +158,158 @@ class _PrayerEditorSheetState extends ConsumerState<_PrayerEditorSheet> {
   @override
   Widget build(BuildContext context) {
     final colors = QavahColors.of(context);
-    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
 
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        QavahSpacing.pageMargin,
-        QavahSpacing.gutterLg,
-        QavahSpacing.pageMargin,
-        bottomInset + QavahSpacing.gutterXl,
-      ),
-      child: SingleChildScrollView(
-        child: Form(
-          key: _formKey,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                widget.existing == null
-                    ? 'Add prayer watch'
-                    : 'Edit prayer watch',
-                style: QavahTypography.headlineMd.copyWith(
-                  color: colors.onSurface,
-                ),
+    return QavahEditorSheetFrame(
+      title: widget.existing == null ? 'Add prayer watch' : 'Edit prayer watch',
+      confirmButtonKey: const Key('save_prayer_button'),
+      confirmLabel: widget.existing == null
+          ? 'OK · Save prayer'
+          : 'OK · Update',
+      loading: _saving,
+      onConfirm: () => unawaited(_save()),
+      body: Form(
+        key: _formKey,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextFormField(
+              key: const Key('prayer_title_input'),
+              controller: _titleController,
+              textInputAction: TextInputAction.next,
+              decoration: const InputDecoration(
+                labelText: 'Prayer name',
+                hintText: 'e.g., Dawn Watch, Midday Intercession',
               ),
-              const SizedBox(height: QavahSpacing.gutterLg),
-              TextFormField(
-                key: const Key('prayer_title_input'),
-                controller: _titleController,
-                decoration: const InputDecoration(
-                  labelText: 'Prayer name',
-                  hintText: 'e.g., Dawn Watch, Midday Intercession',
-                ),
-                validator: (v) => (v == null || v.trim().isEmpty)
-                    ? 'Enter a prayer name.'
-                    : null,
+              validator: (v) => (v == null || v.trim().isEmpty)
+                  ? 'Enter a prayer name.'
+                  : null,
+            ),
+            const SizedBox(height: QavahSpacing.gutterMd),
+            TextFormField(
+              key: const Key('prayer_desc_input'),
+              controller: _descController,
+              maxLines: 2,
+              textInputAction: TextInputAction.done,
+              decoration: const InputDecoration(
+                labelText: 'Notes or Scripture focus (optional)',
+                hintText: 'e.g., Psalm 91 & family petitions',
               ),
-              const SizedBox(height: QavahSpacing.gutterMd),
-              TextFormField(
-                key: const Key('prayer_desc_input'),
-                controller: _descController,
-                maxLines: 2,
-                decoration: const InputDecoration(
-                  labelText: 'Notes or Scripture focus (optional)',
-                  hintText: 'e.g., Psalm 91 & family petitions',
+            ),
+            const SizedBox(height: QavahSpacing.gutterLg),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _pickTime,
+                    icon: const Icon(Icons.schedule, size: 18),
+                    label: Text(
+                      PrayerScheduleEngine.formatMinutesOfDay(
+                        _time.hour * 60 + _time.minute,
+                      ),
+                      style: QavahTypography.tabular(QavahTypography.labelLg),
+                    ),
+                  ),
                 ),
-              ),
-              const SizedBox(height: QavahSpacing.gutterLg),
-              Row(
-                children: [
+                if (_recurrence != 'once') ...[
+                  const SizedBox(width: QavahSpacing.gutterSm),
                   Expanded(
                     child: OutlinedButton.icon(
-                      onPressed: _pickTime,
-                      icon: const Icon(Icons.schedule, size: 18),
+                      onPressed: _pickEndDate,
+                      icon: const Icon(Icons.event_outlined, size: 18),
                       label: Text(
-                        PrayerScheduleEngine.formatMinutesOfDay(
-                          _time.hour * 60 + _time.minute,
-                        ),
-                        style: QavahTypography.tabular(QavahTypography.labelLg),
+                        _endDateIso ?? 'No end date',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: QavahTypography.tabular(QavahTypography.labelSm),
                       ),
                     ),
                   ),
-                  if (_recurrence != 'once') ...[
-                    const SizedBox(width: QavahSpacing.gutterSm),
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: _pickEndDate,
-                        icon: const Icon(Icons.event_outlined, size: 18),
-                        label: Text(
-                          _endDateIso ?? 'No end date',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: QavahTypography.tabular(
-                            QavahTypography.labelSm,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
                 ],
+              ],
+            ),
+            const SizedBox(height: QavahSpacing.gutterMd),
+            Text(
+              'Repeat',
+              style: QavahTypography.labelSm.copyWith(
+                color: colors.onSurfaceVariant,
               ),
-              const SizedBox(height: QavahSpacing.gutterMd),
-              Text(
-                'Repeat',
+            ),
+            const SizedBox(height: QavahSpacing.gutterSm),
+            Wrap(
+              spacing: QavahSpacing.gutterXs,
+              runSpacing: QavahSpacing.gutterXs,
+              children: [
+                for (final r in _recurrences)
+                  QavahChip(
+                    label: r.label,
+                    selected: _recurrence == r.value,
+                    onTap: () => setState(() => _recurrence = r.value),
+                  ),
+              ],
+            ),
+            const SizedBox(height: QavahSpacing.gutterMd),
+            SwitchListTile.adaptive(
+              contentPadding: EdgeInsets.zero,
+              title: Text(
+                'Unified prayer reminder',
+                style: QavahTypography.titleMd.copyWith(
+                  color: colors.onSurface,
+                ),
+              ),
+              subtitle: Text(
+                _reminderMinutes == 0
+                    ? 'Schedules an Android alert right at prayer time.'
+                    : 'Schedules an Android alert $_reminderMinutes min before.',
                 style: QavahTypography.labelSm.copyWith(
                   color: colors.onSurfaceVariant,
                 ),
+              ),
+              value: _reminderEnabled,
+              onChanged: (v) => setState(() => _reminderEnabled = v),
+            ),
+            if (_reminderEnabled) ...[
+              Wrap(
+                spacing: QavahSpacing.gutterXs,
+                runSpacing: QavahSpacing.gutterXs,
+                children: [
+                  for (final mins in [0, 5, 10, 15, 30])
+                    QavahChip(
+                      label: mins == 0 ? 'At time' : '$mins min before',
+                      selected: _reminderMinutes == mins,
+                      onTap: () => setState(() => _reminderMinutes = mins),
+                    ),
+                ],
               ),
               const SizedBox(height: QavahSpacing.gutterSm),
               Wrap(
                 spacing: QavahSpacing.gutterXs,
                 runSpacing: QavahSpacing.gutterXs,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  for (final r in _recurrences)
+                  for (final c in QavahChimeCatalog.chimes)
                     QavahChip(
-                      label: r.label,
-                      selected: _recurrence == r.value,
-                      onTap: () => setState(() => _recurrence = r.value),
+                      label: c.label,
+                      icon: c.isSilent
+                          ? Icons.notifications_off_outlined
+                          : Icons.music_note_outlined,
+                      selected: _soundKey == c.key,
+                      onTap: () {
+                        setState(() => _soundKey = c.key);
+                        unawaited(
+                          QavahHaptics.selection(
+                            enabled: ref.read(hapticsEnabledProvider),
+                          ),
+                        );
+                        unawaited(
+                          ref.read(chimeAudioServiceProvider).preview(c.key),
+                        );
+                      },
                     ),
                 ],
               ),
-              const SizedBox(height: QavahSpacing.gutterMd),
-              SwitchListTile.adaptive(
-                contentPadding: EdgeInsets.zero,
-                title: Text(
-                  'Unified prayer reminder',
-                  style: QavahTypography.titleMd.copyWith(
-                    color: colors.onSurface,
-                  ),
-                ),
-                subtitle: Text(
-                  _reminderMinutes == 0
-                      ? 'Schedules an Android alert right at prayer time.'
-                      : 'Schedules an Android alert $_reminderMinutes min before.',
-                  style: QavahTypography.labelSm.copyWith(
-                    color: colors.onSurfaceVariant,
-                  ),
-                ),
-                value: _reminderEnabled,
-                onChanged: (v) => setState(() => _reminderEnabled = v),
-              ),
-              if (_reminderEnabled) ...[
-                Wrap(
-                  spacing: QavahSpacing.gutterXs,
-                  runSpacing: QavahSpacing.gutterXs,
-                  children: [
-                    for (final mins in [0, 5, 10, 15, 30])
-                      QavahChip(
-                        label: mins == 0 ? 'At time' : '$mins min before',
-                        selected: _reminderMinutes == mins,
-                        onTap: () => setState(() => _reminderMinutes = mins),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: QavahSpacing.gutterSm),
-                Wrap(
-                  spacing: QavahSpacing.gutterXs,
-                  runSpacing: QavahSpacing.gutterXs,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    for (final c in QavahChimeCatalog.chimes)
-                      QavahChip(
-                        label: c.label,
-                        icon: c.isSilent
-                            ? Icons.notifications_off_outlined
-                            : Icons.music_note_outlined,
-                        selected: _soundKey == c.key,
-                        onTap: () {
-                          setState(() => _soundKey = c.key);
-                          unawaited(
-                            QavahHaptics.selection(
-                              enabled: ref.read(hapticsEnabledProvider),
-                            ),
-                          );
-                          unawaited(
-                            ref.read(chimeAudioServiceProvider).preview(c.key),
-                          );
-                        },
-                      ),
-                  ],
-                ),
-              ],
-              const SizedBox(height: QavahSpacing.gutterXl),
-              QavahPillButton(
-                key: const Key('save_prayer_button'),
-                label: widget.existing == null
-                    ? 'Save prayer'
-                    : 'Update series',
-                expanded: true,
-                loading: _saving,
-                onPressed: _save,
-              ),
             ],
-          ),
+          ],
         ),
       ),
     );

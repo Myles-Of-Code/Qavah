@@ -7,7 +7,7 @@ import 'package:qavah_mobile/core/theme/qavah_colors.dart';
 import 'package:qavah_mobile/core/theme/qavah_tokens.dart';
 import 'package:qavah_mobile/core/theme/qavah_typography.dart';
 import 'package:qavah_mobile/core/widgets/qavah_chip.dart';
-import 'package:qavah_mobile/core/widgets/qavah_pill_button.dart';
+import 'package:qavah_mobile/core/widgets/qavah_editor_sheet_frame.dart';
 
 /// Monochrome bottom sheet for creating or editing a Fasting plan with theme
 /// selection and explicit destructive-change warnings when narrowing dates.
@@ -173,135 +173,116 @@ class _FastingEditorSheetState extends ConsumerState<_FastingEditorSheet> {
   @override
   Widget build(BuildContext context) {
     final colors = QavahColors.of(context);
-    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
     final dayCount = _endDate.difference(_startDate).inDays + 1;
 
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        QavahSpacing.pageMargin,
-        QavahSpacing.gutterLg,
-        QavahSpacing.pageMargin,
-        bottomInset + QavahSpacing.gutterXl,
-      ),
-      child: SingleChildScrollView(
-        child: Form(
-          key: _formKey,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                widget.existing == null
-                    ? 'New fasting plan'
-                    : 'Edit fasting plan',
-                style: QavahTypography.headlineMd.copyWith(
-                  color: colors.onSurface,
-                ),
+    return QavahEditorSheetFrame(
+      title: widget.existing == null ? 'New fasting plan' : 'Edit fasting plan',
+      confirmButtonKey: const Key('save_fasting_button'),
+      confirmLabel: widget.existing == null ? 'OK · Create fast' : 'OK · Save',
+      loading: _saving,
+      onConfirm: _save,
+      body: Form(
+        key: _formKey,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextFormField(
+              key: const Key('fasting_title_input'),
+              controller: _titleController,
+              textInputAction: TextInputAction.next,
+              decoration: const InputDecoration(
+                labelText: 'Plan name',
+                hintText: 'e.g., 7-Day Daniel Fast',
               ),
-              const SizedBox(height: QavahSpacing.gutterLg),
-              TextFormField(
-                key: const Key('fasting_title_input'),
-                controller: _titleController,
-                decoration: const InputDecoration(
-                  labelText: 'Plan name',
-                  hintText: 'e.g., 7-Day Daniel Fast',
-                ),
-                validator: (v) => (v == null || v.trim().isEmpty)
-                    ? 'Enter a fasting plan name.'
-                    : null,
+              validator: (v) => (v == null || v.trim().isEmpty)
+                  ? 'Enter a fasting plan name.'
+                  : null,
+            ),
+            const SizedBox(height: QavahSpacing.gutterMd),
+            Text(
+              'Fasting type',
+              style: QavahTypography.labelSm.copyWith(
+                color: colors.onSurfaceVariant,
               ),
-              const SizedBox(height: QavahSpacing.gutterMd),
-              Text(
-                'Fasting type',
-                style: QavahTypography.labelSm.copyWith(
+            ),
+            const SizedBox(height: QavahSpacing.gutterSm),
+            Wrap(
+              spacing: QavahSpacing.gutterXs,
+              runSpacing: QavahSpacing.gutterXs,
+              children: [
+                for (final t in _types)
+                  QavahChip(
+                    label: t,
+                    selected: _fastingType == t,
+                    onTap: () => setState(() => _fastingType = t),
+                  ),
+              ],
+            ),
+            const SizedBox(height: QavahSpacing.gutterMd),
+            Text(
+              'Theme (verified KJV Scripture focus)',
+              style: QavahTypography.labelSm.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: QavahSpacing.gutterSm),
+            Wrap(
+              spacing: QavahSpacing.gutterXs,
+              runSpacing: QavahSpacing.gutterXs,
+              children: [
+                for (final theme in FastingPlanEngine.curatedThemes)
+                  QavahChip(
+                    label: theme.name,
+                    selected: _themeKey == theme.key,
+                    onTap: () => setState(() => _themeKey = theme.key),
+                  ),
+              ],
+            ),
+            const SizedBox(height: QavahSpacing.gutterMd),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => _pickDate(isStart: true),
+                    child: Text(
+                      'Start: ${PrayerScheduleEngine.formatDateIso(_startDate)}',
+                      style: QavahTypography.tabular(QavahTypography.labelSm),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: QavahSpacing.gutterSm),
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => _pickDate(isStart: false),
+                    child: Text(
+                      'End: ${PrayerScheduleEngine.formatDateIso(_endDate)}',
+                      style: QavahTypography.tabular(QavahTypography.labelSm),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: QavahSpacing.gutterXs),
+            Text(
+              '$dayCount day(s) scheduled',
+              style: QavahTypography.tabular(
+                QavahTypography.labelSm.copyWith(
                   color: colors.onSurfaceVariant,
                 ),
               ),
-              const SizedBox(height: QavahSpacing.gutterSm),
-              Wrap(
-                spacing: QavahSpacing.gutterXs,
-                runSpacing: QavahSpacing.gutterXs,
-                children: [
-                  for (final t in _types)
-                    QavahChip(
-                      label: t,
-                      selected: _fastingType == t,
-                      onTap: () => setState(() => _fastingType = t),
-                    ),
-                ],
+            ),
+            const SizedBox(height: QavahSpacing.gutterMd),
+            TextFormField(
+              controller: _notesController,
+              maxLines: 2,
+              textInputAction: TextInputAction.done,
+              decoration: const InputDecoration(
+                labelText: 'Personal intention (optional)',
+                hintText: 'Prayer focus or guidance for this season',
               ),
-              const SizedBox(height: QavahSpacing.gutterMd),
-              Text(
-                'Theme (verified KJV Scripture focus)',
-                style: QavahTypography.labelSm.copyWith(
-                  color: colors.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(height: QavahSpacing.gutterSm),
-              Wrap(
-                spacing: QavahSpacing.gutterXs,
-                runSpacing: QavahSpacing.gutterXs,
-                children: [
-                  for (final theme in FastingPlanEngine.curatedThemes)
-                    QavahChip(
-                      label: theme.name,
-                      selected: _themeKey == theme.key,
-                      onTap: () => setState(() => _themeKey = theme.key),
-                    ),
-                ],
-              ),
-              const SizedBox(height: QavahSpacing.gutterMd),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () => _pickDate(isStart: true),
-                      child: Text(
-                        'Start: ${PrayerScheduleEngine.formatDateIso(_startDate)}',
-                        style: QavahTypography.tabular(QavahTypography.labelSm),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: QavahSpacing.gutterSm),
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () => _pickDate(isStart: false),
-                      child: Text(
-                        'End: ${PrayerScheduleEngine.formatDateIso(_endDate)}',
-                        style: QavahTypography.tabular(QavahTypography.labelSm),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: QavahSpacing.gutterXs),
-              Text(
-                '$dayCount day(s) scheduled',
-                style: QavahTypography.tabular(
-                  QavahTypography.labelSm.copyWith(
-                    color: colors.onSurfaceVariant,
-                  ),
-                ),
-              ),
-              const SizedBox(height: QavahSpacing.gutterMd),
-              TextFormField(
-                controller: _notesController,
-                maxLines: 2,
-                decoration: const InputDecoration(
-                  labelText: 'Personal intention (optional)',
-                  hintText: 'Prayer focus or guidance for this season',
-                ),
-              ),
-              const SizedBox(height: QavahSpacing.gutterXl),
-              QavahPillButton(
-                key: const Key('save_fasting_button'),
-                label: widget.existing == null ? 'Create fast' : 'Save changes',
-                expanded: true,
-                loading: _saving,
-                onPressed: _save,
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

@@ -51,7 +51,14 @@ class QavahChip extends StatelessWidget {
                   Icon(icon, size: 14, color: fg),
                   const SizedBox(width: QavahSpacing.gutterXs),
                 ],
-                Text(label, style: QavahTypography.labelSm.copyWith(color: fg)),
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: QavahTypography.labelSm.copyWith(color: fg),
+                  ),
+                ),
               ],
             ),
           ),

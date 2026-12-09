@@ -5,14 +5,41 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:qavah_mobile/app/feature_providers.dart';
+import 'package:qavah_mobile/app/native_providers.dart';
 import 'package:qavah_mobile/app/providers.dart';
 import 'package:qavah_mobile/core/database/qavah_database.dart';
 import 'package:qavah_mobile/core/database/scripture_database.dart';
+import 'package:qavah_mobile/core/native/permission_service.dart';
 import 'package:qavah_mobile/core/theme/qavah_theme.dart';
 import 'package:qavah_mobile/features/bible/data/bible_repository.dart';
+import 'package:qavah_mobile/features/calendar/presentation/calendar_event_sheet.dart';
+import 'package:qavah_mobile/features/calendar/presentation/journal_editor_sheet.dart';
+import 'package:qavah_mobile/features/fasting/presentation/fasting_editor_sheet.dart';
 import 'package:qavah_mobile/features/home/presentation/home_screen.dart';
 import 'package:qavah_mobile/features/onboarding/presentation/qavah_intro_flow.dart';
+import 'package:qavah_mobile/features/prayer/presentation/prayer_editor_sheet.dart';
 import 'package:qavah_mobile/features/prayer/presentation/prayer_fasting_screen.dart';
+
+class _GrantedPermissionService extends QavahPermissionService {
+  @override
+  Future<QavahPermissionOutcome> checkNotifications() async =>
+      QavahPermissionOutcome.granted;
+
+  @override
+  Future<QavahPermissionOutcome> requestNotifications() async =>
+      QavahPermissionOutcome.granted;
+
+  @override
+  Future<bool> isExactAlarmAllowed() async => true;
+
+  @override
+  Future<QavahPermissionOutcome> checkCalendar() async =>
+      QavahPermissionOutcome.granted;
+
+  @override
+  Future<QavahPermissionOutcome> checkContacts() async =>
+      QavahPermissionOutcome.granted;
+}
 
 void main() {
   late Directory tempDir;
@@ -155,6 +182,138 @@ void main() {
 
       expect(find.byKey(const Key('pf_schedule_prayer_btn')), findsOneWidget);
       expect(find.byKey(const Key('pf_schedule_fast_btn')), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.runAsync(db.close);
+    },
+  );
+
+  testWidgets(
+    'Prayer, Fasting, Journal, and Calendar sheets keep OK/Save button visible above soft keyboard and persist records',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 780);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      final db = QavahDatabase(NativeDatabase.memory());
+
+      Future<void> testEditor({
+        required Future<void> Function(BuildContext ctx) openSheet,
+        required Key titleKey,
+        required String titleValue,
+        required Key okKey,
+      }) async {
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              qavahDatabaseProvider.overrideWithValue(db),
+              permissionServiceProvider.overrideWithValue(
+                _GrantedPermissionService(),
+              ),
+            ],
+            child: MaterialApp(
+              theme: QavahTheme.light(),
+              builder: (ctx, child) => MediaQuery(
+                // Simulate open Android keyboard occupying ~45% of screen height
+                data: MediaQuery.of(ctx)
+                    .copyWith(viewInsets: const EdgeInsets.only(bottom: 340)),
+                child: child!,
+              ),
+              home: Scaffold(
+                body: Builder(
+                  builder: (ctx) => Center(
+                    child: ElevatedButton(
+                      key: const Key('open_editor_trigger'),
+                      onPressed: () => openSheet(ctx),
+                      child: const Text('Open'),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('open_editor_trigger')));
+        await tester.pumpAndSettle();
+
+        // OK / Save button must be visible immediately on screen (above keyboard) with zero scrolling
+        final okFinder = find.byKey(okKey);
+        expect(okFinder, findsOneWidget);
+        final okRect = tester.getRect(okFinder);
+        expect(okRect.bottom, lessThanOrEqualTo(780 - 340));
+
+        await tester.enterText(find.byKey(titleKey), titleValue);
+        await tester.tap(okFinder);
+        await tester.pump();
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 80)),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      await testEditor(
+        openSheet: (ctx) => showPrayerEditorSheet(ctx),
+        titleKey: const Key('prayer_title_input'),
+        titleValue: 'Dawn Watch',
+        okKey: const Key('save_prayer_button'),
+      );
+      expect(
+        (await tester.runAsync(() => db.select(db.prayers).get()))!.length,
+        1,
+      );
+
+      await testEditor(
+        openSheet: (ctx) => showFastingEditorSheet(ctx),
+        titleKey: const Key('fasting_title_input'),
+        titleValue: '3-Day Daniel Fast',
+        okKey: const Key('save_fasting_button'),
+      );
+      expect(
+        (await tester.runAsync(() => db.select(db.fastingPlans).get()))!.length,
+        1,
+      );
+
+      await testEditor(
+        openSheet: (ctx) => showModalBottomSheet<void>(
+          context: ctx,
+          isScrollControlled: true,
+          useSafeArea: true,
+          builder: (_) =>
+              const JournalEditorSheet(initialDateIso: '2026-12-09'),
+        ),
+        titleKey: const Key('journal_title_input'),
+        titleValue: 'Morning Gratitude',
+        okKey: const Key('save_journal_button'),
+      );
+      expect(
+        (await tester.runAsync(() => db.select(db.journalEntries).get()))!
+            .length,
+        1,
+      );
+
+      await testEditor(
+        openSheet: (ctx) => showModalBottomSheet<void>(
+          context: ctx,
+          isScrollControlled: true,
+          useSafeArea: true,
+          builder: (_) =>
+              const CalendarEventSheet(initialDateIso: '2026-12-09'),
+        ),
+        titleKey: const Key('event_title_input'),
+        titleValue: 'Evening Bible Study',
+        okKey: const Key('save_event_button'),
+      );
+      expect(
+        (await tester.runAsync(() => db.select(db.calendarEvents).get()))!
+            .length,
+        1,
+      );
 
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump(const Duration(milliseconds: 50));

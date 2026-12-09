@@ -9,6 +9,7 @@ import 'package:qavah_mobile/core/theme/qavah_colors.dart';
 import 'package:qavah_mobile/core/theme/qavah_tokens.dart';
 import 'package:qavah_mobile/core/theme/qavah_typography.dart';
 import 'package:qavah_mobile/core/widgets/qavah_chip.dart';
+import 'package:qavah_mobile/core/widgets/qavah_editor_sheet_frame.dart';
 import 'package:qavah_mobile/core/widgets/qavah_pill_button.dart';
 
 /// Monochrome modal bottom sheet for creating or editing a personal Calendar event.
@@ -84,11 +85,19 @@ class _CalendarEventSheetState extends ConsumerState<CalendarEventSheet> {
     }
   }
 
+  String? _validationError;
+
   Future<void> _save() async {
     final title = _titleController.text.trim();
-    if (title.isEmpty) return;
+    if (title.isEmpty) {
+      setState(() => _validationError = 'Enter an event title before saving.');
+      return;
+    }
 
-    setState(() => _saving = true);
+    setState(() {
+      _saving = true;
+      _validationError = null;
+    });
     try {
       final uid = ref.read(activeUserIdProvider);
       await ref
@@ -121,41 +130,30 @@ class _CalendarEventSheetState extends ConsumerState<CalendarEventSheet> {
   @override
   Widget build(BuildContext context) {
     final colors = QavahColors.of(context);
-    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
 
-    return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(
-        QavahSpacing.gutterXl,
-        QavahSpacing.gutterLg,
-        QavahSpacing.gutterXl,
-        QavahSpacing.gutterXl + bottomInset,
-      ),
-      child: Column(
+    return QavahEditorSheetFrame(
+      title: widget.existing == null ? 'New calendar event' : 'Edit event',
+      confirmButtonKey: const Key('save_event_button'),
+      confirmLabel: widget.existing == null ? 'OK · Save event' : 'OK · Update',
+      loading: _saving,
+      errorText: _validationError,
+      headerTrailing: widget.existing == null
+          ? null
+          : IconButton(
+              onPressed: () => unawaited(_delete()),
+              tooltip: 'Delete event',
+              icon: Icon(Icons.delete_outline, color: colors.onSurface),
+            ),
+      onConfirm: () => unawaited(_save()),
+      body: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  widget.existing == null ? 'New calendar event' : 'Edit event',
-                  style: QavahTypography.headlineMd.copyWith(
-                    color: colors.onSurface,
-                  ),
-                ),
-              ),
-              if (widget.existing != null)
-                IconButton(
-                  onPressed: () => unawaited(_delete()),
-                  tooltip: 'Delete event',
-                  icon: Icon(Icons.delete_outline, color: colors.onSurface),
-                ),
-            ],
-          ),
-          const SizedBox(height: QavahSpacing.gutterMd),
           TextField(
+            key: const Key('event_title_input'),
             controller: _titleController,
             textCapitalization: TextCapitalization.sentences,
+            textInputAction: TextInputAction.next,
             decoration: const InputDecoration(
               labelText: 'Title',
               hintText: 'e.g. Evening Bible study',
@@ -209,17 +207,11 @@ class _CalendarEventSheetState extends ConsumerState<CalendarEventSheet> {
             controller: _notesController,
             maxLines: 3,
             textCapitalization: TextCapitalization.sentences,
+            textInputAction: TextInputAction.done,
             decoration: const InputDecoration(
               labelText: 'Notes (optional)',
               hintText: 'Location, scripture focus, or preparation notes',
             ),
-          ),
-          const SizedBox(height: QavahSpacing.gutterLg),
-          QavahPillButton(
-            label: widget.existing == null ? 'Save event' : 'Update event',
-            expanded: true,
-            loading: _saving,
-            onPressed: () => unawaited(_save()),
           ),
         ],
       ),

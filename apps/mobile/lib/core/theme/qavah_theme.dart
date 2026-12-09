@@ -116,6 +116,50 @@ abstract final class QavahTheme {
           textStyle: QavahTypography.labelLg,
         ),
       ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: tokens.onSurface,
+          textStyle: QavahTypography.labelLg,
+        ),
+      ),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: tokens.surface,
+        surfaceTintColor: Colors.transparent,
+        clipBehavior: Clip.antiAlias,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(QavahRadii.lg),
+          ),
+        ),
+      ),
+      datePickerTheme: DatePickerThemeData(
+        backgroundColor: tokens.surface,
+        surfaceTintColor: Colors.transparent,
+        headerBackgroundColor: tokens.surfaceContainerLow,
+        headerForegroundColor: tokens.onSurface,
+        confirmButtonStyle: TextButton.styleFrom(
+          foregroundColor: tokens.onSurface,
+          textStyle: QavahTypography.labelLg,
+        ),
+        cancelButtonStyle: TextButton.styleFrom(
+          foregroundColor: tokens.onSurfaceVariant,
+          textStyle: QavahTypography.labelLg,
+        ),
+      ),
+      timePickerTheme: TimePickerThemeData(
+        backgroundColor: tokens.surface,
+        dialBackgroundColor: tokens.surfaceContainerLow,
+        hourMinuteColor: tokens.surfaceContainerHigh,
+        hourMinuteTextColor: tokens.onSurface,
+        confirmButtonStyle: TextButton.styleFrom(
+          foregroundColor: tokens.onSurface,
+          textStyle: QavahTypography.labelLg,
+        ),
+        cancelButtonStyle: TextButton.styleFrom(
+          foregroundColor: tokens.onSurfaceVariant,
+          textStyle: QavahTypography.labelLg,
+        ),
+      ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: tokens.surfaceContainerLow,

@@ -20,14 +20,22 @@ class QavahPermissionService {
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
       return QavahPermissionOutcome.granted;
     }
-    return _mapStatus(await Permission.notification.status);
+    try {
+      return _mapStatus(await Permission.notification.status);
+    } on MissingPluginException {
+      return QavahPermissionOutcome.denied;
+    }
   }
 
   Future<QavahPermissionOutcome> requestNotifications() async {
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
       return QavahPermissionOutcome.granted;
     }
-    return _mapStatus(await Permission.notification.request());
+    try {
+      return _mapStatus(await Permission.notification.request());
+    } on MissingPluginException {
+      return QavahPermissionOutcome.denied;
+    }
   }
 
   Future<bool> isExactAlarmAllowed() async {

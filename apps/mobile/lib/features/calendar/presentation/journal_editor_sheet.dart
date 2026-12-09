@@ -9,7 +9,7 @@ import 'package:qavah_mobile/core/theme/qavah_colors.dart';
 import 'package:qavah_mobile/core/theme/qavah_tokens.dart';
 import 'package:qavah_mobile/core/theme/qavah_typography.dart';
 import 'package:qavah_mobile/core/widgets/qavah_chip.dart';
-import 'package:qavah_mobile/core/widgets/qavah_pill_button.dart';
+import 'package:qavah_mobile/core/widgets/qavah_editor_sheet_frame.dart';
 
 /// Monochrome bottom sheet for writing and editing Private Journal reflections,
 /// with optional links to a Prayer, Fasting Plan, or Scripture Reference.
@@ -73,12 +73,22 @@ class _JournalEditorSheetState extends ConsumerState<JournalEditorSheet> {
     }
   }
 
+  String? _validationError;
+
   Future<void> _save() async {
     final title = _titleController.text.trim();
     final body = _bodyController.text.trim();
-    if (title.isEmpty && body.isEmpty) return;
+    if (title.isEmpty && body.isEmpty) {
+      setState(
+        () => _validationError = 'Enter a title or reflection before saving.',
+      );
+      return;
+    }
 
-    setState(() => _saving = true);
+    setState(() {
+      _saving = true;
+      _validationError = null;
+    });
     try {
       final uid = ref.read(activeUserIdProvider);
       final settings = ref.read(userSettingsProvider).value;
@@ -128,40 +138,27 @@ class _JournalEditorSheetState extends ConsumerState<JournalEditorSheet> {
         ref.watch(fastingPlansStreamProvider).value ?? const <FastingPlan>[];
     final settings = ref.watch(userSettingsProvider).value;
     final cloudSync = settings?.journalCloudSyncOptIn ?? false;
-    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
 
-    return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(
-        QavahSpacing.gutterXl,
-        QavahSpacing.gutterLg,
-        QavahSpacing.gutterXl,
-        QavahSpacing.gutterXl + bottomInset,
-      ),
-      child: Column(
+    return QavahEditorSheetFrame(
+      title: widget.existing == null ? 'New reflection' : 'Edit reflection',
+      confirmButtonKey: const Key('save_journal_button'),
+      confirmLabel: widget.existing == null
+          ? 'OK · Save reflection'
+          : 'OK · Update',
+      loading: _saving,
+      errorText: _validationError,
+      headerTrailing: widget.existing == null
+          ? null
+          : IconButton(
+              onPressed: () => unawaited(_delete()),
+              tooltip: 'Delete entry',
+              icon: Icon(Icons.delete_outline, color: colors.onSurface),
+            ),
+      onConfirm: () => unawaited(_save()),
+      body: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  widget.existing == null
-                      ? 'New reflection'
-                      : 'Edit reflection',
-                  style: QavahTypography.headlineMd.copyWith(
-                    color: colors.onSurface,
-                  ),
-                ),
-              ),
-              if (widget.existing != null)
-                IconButton(
-                  onPressed: () => unawaited(_delete()),
-                  tooltip: 'Delete entry',
-                  icon: Icon(Icons.delete_outline, color: colors.onSurface),
-                ),
-            ],
-          ),
-          const SizedBox(height: QavahSpacing.gutterXs),
           Wrap(
             spacing: QavahSpacing.gutterSm,
             runSpacing: QavahSpacing.gutterXs,
@@ -181,8 +178,10 @@ class _JournalEditorSheetState extends ConsumerState<JournalEditorSheet> {
           ),
           const SizedBox(height: QavahSpacing.gutterMd),
           TextField(
+            key: const Key('journal_title_input'),
             controller: _titleController,
             textCapitalization: TextCapitalization.sentences,
+            textInputAction: TextInputAction.next,
             decoration: const InputDecoration(
               labelText: 'Title',
               hintText: 'What is God teaching you today?',
@@ -190,8 +189,9 @@ class _JournalEditorSheetState extends ConsumerState<JournalEditorSheet> {
           ),
           const SizedBox(height: QavahSpacing.gutterMd),
           TextField(
+            key: const Key('journal_body_input'),
             controller: _bodyController,
-            maxLines: 6,
+            maxLines: 5,
             textCapitalization: TextCapitalization.sentences,
             decoration: const InputDecoration(
               labelText: 'Reflection',
@@ -202,6 +202,7 @@ class _JournalEditorSheetState extends ConsumerState<JournalEditorSheet> {
           const SizedBox(height: QavahSpacing.gutterMd),
           TextField(
             controller: _scriptureController,
+            textInputAction: TextInputAction.done,
             decoration: const InputDecoration(
               labelText: 'Linked Scripture (optional)',
               hintText: 'e.g. Isaiah 40:31',
@@ -257,15 +258,6 @@ class _JournalEditorSheetState extends ConsumerState<JournalEditorSheet> {
               ],
             ),
           ],
-          const SizedBox(height: QavahSpacing.gutterLg),
-          QavahPillButton(
-            label: widget.existing == null
-                ? 'Save reflection'
-                : 'Update reflection',
-            expanded: true,
-            loading: _saving,
-            onPressed: () => unawaited(_save()),
-          ),
         ],
       ),
     );
