@@ -4,7 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:qavah_mobile/app/providers.dart';
+import 'package:qavah_mobile/core/theme/qavah_tokens.dart';
 import 'package:qavah_mobile/core/widgets/qavah_app_shell.dart';
+import 'package:qavah_mobile/core/widgets/qavah_editor_sheet_frame.dart';
 import 'package:qavah_mobile/features/auth/data/auth_repository.dart';
 import 'package:qavah_mobile/features/auth/presentation/phase2_auth_gate.dart';
 import 'package:qavah_mobile/features/bible/presentation/bible_screen.dart';
@@ -167,6 +169,7 @@ class _QavahRootShell extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final themeMode = ref.watch(themeModeProvider);
+    final hideBottomNav = ref.watch(bottomNavHiddenProvider);
     final isDark =
         themeMode == ThemeMode.dark ||
         (themeMode == ThemeMode.system &&
@@ -202,14 +205,27 @@ class _QavahRootShell extends ConsumerWidget {
               ),
               Align(
                 alignment: Alignment.bottomCenter,
-                child: QavahFloatingBottomNav(
-                  currentIndex: navigationShell.currentIndex,
-                  onSelectTab: (index) {
-                    navigationShell.goBranch(
-                      index,
-                      initialLocation: index == navigationShell.currentIndex,
-                    );
-                  },
+                child: IgnorePointer(
+                  ignoring: hideBottomNav,
+                  child: AnimatedSlide(
+                    offset: hideBottomNav ? const Offset(0, 1.5) : Offset.zero,
+                    duration: QavahMotion.surfaceEnter,
+                    curve: QavahMotion.surfaceEnterCurve,
+                    child: AnimatedOpacity(
+                      opacity: hideBottomNav ? 0.0 : 1.0,
+                      duration: QavahMotion.surfaceExit,
+                      child: QavahFloatingBottomNav(
+                        currentIndex: navigationShell.currentIndex,
+                        onSelectTab: (index) {
+                          navigationShell.goBranch(
+                            index,
+                            initialLocation:
+                                index == navigationShell.currentIndex,
+                          );
+                        },
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ],

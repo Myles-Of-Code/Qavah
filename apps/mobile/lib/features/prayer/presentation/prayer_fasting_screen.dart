@@ -263,6 +263,7 @@ class _PrayerTabBody extends ConsumerWidget {
     final uid = ref.read(activeUserIdProvider);
     await showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       useSafeArea: true,
       builder: (ctx) => Padding(
         padding: const EdgeInsets.all(QavahSpacing.pageMargin),
@@ -638,6 +639,7 @@ Future<void> _showFastingDetailSheet(
 ) async {
   await showModalBottomSheet<void>(
     context: context,
+    useRootNavigator: true,
     isScrollControlled: true,
     useSafeArea: true,
     builder: (ctx) => DraggableScrollableSheet(

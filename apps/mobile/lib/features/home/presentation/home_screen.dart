@@ -107,6 +107,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   ) async {
     await showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       useSafeArea: true,
       builder: (context) => _GuidedPrayerSessionSheet(

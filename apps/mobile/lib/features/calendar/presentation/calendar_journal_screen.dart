@@ -112,6 +112,7 @@ class _CalendarJournalScreenState extends ConsumerState<CalendarJournalScreen> {
   Future<void> _openEventSheet({CalendarEvent? existing}) async {
     await showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       useSafeArea: true,
       builder: (_) => CalendarEventSheet(
@@ -124,6 +125,7 @@ class _CalendarJournalScreenState extends ConsumerState<CalendarJournalScreen> {
   Future<void> _openJournalSheet({JournalEntry? existing}) async {
     await showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       useSafeArea: true,
       builder: (_) => JournalEditorSheet(

@@ -21,6 +21,7 @@ Future<void> showBibleNavigatorSheet(
 }) {
   return showModalBottomSheet<void>(
     context: context,
+    useRootNavigator: true,
     isScrollControlled: true,
     useSafeArea: true,
     builder: (ctx) => _BibleNavigatorSheet(
@@ -212,6 +213,7 @@ Future<void> showBibleSearchSheet(
 }) {
   return showModalBottomSheet<void>(
     context: context,
+    useRootNavigator: true,
     isScrollControlled: true,
     useSafeArea: true,
     builder: (ctx) => _BibleSearchSheet(
@@ -425,6 +427,7 @@ Future<void> showVerseNoteOrMeditationSheet(
 }) {
   return showModalBottomSheet<void>(
     context: context,
+    useRootNavigator: true,
     isScrollControlled: true,
     useSafeArea: true,
     builder: (ctx) =>

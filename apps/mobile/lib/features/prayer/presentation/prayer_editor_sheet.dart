@@ -20,6 +20,7 @@ import 'package:qavah_mobile/core/widgets/qavah_editor_sheet_frame.dart';
 Future<void> showPrayerEditorSheet(BuildContext context, {Prayer? existing}) {
   return showModalBottomSheet<void>(
     context: context,
+    useRootNavigator: true,
     isScrollControlled: true,
     useSafeArea: true,
     builder: (ctx) => _PrayerEditorSheet(existing: existing),
