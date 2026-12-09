@@ -86,64 +86,139 @@ function distToSegment(px, py, ax, ay, bx, by) {
 }
 
 /**
- * Evaluates Qavah's geometric Monochrome Editorial "Q" monogram coverage in [0..1]
- * on a 24x24 virtual canvas: clean circle ring + balanced editorial tail stroke.
+ * Evaluates a 2D cubic Bezier curve at parameter t in [0..1].
  */
-function qavahMarkAlpha(nx, ny) {
-  // Subtle rounded inner editorial frame + Q circle centered at (11.6, 10.8), radius 5.8
-  const circleDist = Math.abs(Math.hypot(nx - 11.6, ny - 10.8) - 5.6);
-  // Crisp diagonal tail from (13.2, 13.6) to (18.0, 18.6)
-  const tailDist = distToSegment(nx, ny, 13.2, 13.6, 18.0, 18.6);
-  // Subtle inner horizontal bar accent inside Q bottom-left evoking a waiting flame / cord
-  const dist = Math.min(circleDist, tailDist);
-  const halfStroke = 0.92;
+function evalCubic(t, p0, p1, p2, p3) {
+  const u = 1 - t;
+  const tt = t * t;
+  const uu = u * u;
+  const uuu = uu * u;
+  const ttt = tt * t;
+  return [
+    uuu * p0[0] + 3 * uu * t * p1[0] + 3 * u * tt * p2[0] + ttt * p3[0],
+    uuu * p0[1] + 3 * uu * t * p1[1] + 3 * u * tt * p2[1] + ttt * p3[1],
+  ];
+}
+
+/**
+ * Pre-sampled polyline segments for the exact Sign-In QavahLogoMark Q-tail:
+ * M7.2,14.8
+ * C8.5,11.8 11.8,11.5 14.5,14.2
+ * C16.2,15.9 17.5,17.8 16.5,18.8
+ * C15.5,19.8 13.5,18.2 11.8,16.8
+ */
+const tailCubics = [
+  [[7.2, 14.8], [8.5, 11.8], [11.8, 11.5], [14.5, 14.2]],
+  [[14.5, 14.2], [16.2, 15.9], [17.5, 17.8], [16.5, 18.8]],
+  [[16.5, 18.8], [15.5, 19.8], [13.5, 18.2], [11.8, 16.8]],
+];
+
+const tailSegments = [];
+const STEPS_PER_CUBIC = 48;
+for (const [p0, p1, p2, p3] of tailCubics) {
+  let prev = p0;
+  for (let i = 1; i <= STEPS_PER_CUBIC; i += 1) {
+    const next = evalCubic(i / STEPS_PER_CUBIC, p0, p1, p2, p3);
+    tailSegments.push([prev[0], prev[1], next[0], next[1]]);
+    prev = next;
+  }
+}
+
+/**
+ * Evaluates the exact Sign-In QavahLogoMark stroke coverage in [0..1]
+ * on its canonical 24x24 viewBox (circle cx=11.5 cy=10.5 r=6.5 + stylized cord tail,
+ * strokeWidth=1.9, round caps & joins).
+ */
+function qavahMarkAlpha(nx, ny, pixelStepInViewBox) {
+  let dist = Math.abs(Math.hypot(nx - 11.5, ny - 10.5) - 6.5);
+
+  // Fast bounding-box check around the Q tail (x in [5.5..19.5], y in [10.0..21.5])
+  if (nx >= 5.5 && nx <= 19.5 && ny >= 10.0 && ny <= 21.5) {
+    for (let i = 0; i < tailSegments.length; i += 1) {
+      const seg = tailSegments[i];
+      const d = distToSegment(nx, ny, seg[0], seg[1], seg[2], seg[3]);
+      if (d < dist) dist = d;
+    }
+  }
+
+  const halfStroke = 0.95; // strokeWidth = 1.9 in 24x24 viewBox
+  const aa = Math.max(0.12, pixelStepInViewBox * 0.6);
   const edge = halfStroke - dist;
-  const aa = 0.22;
   return Math.max(0, Math.min(1, (edge + aa) / (2 * aa)));
 }
 
-function renderIconPng(size) {
+/**
+ * Signed distance to a centered rounded square in [0..1] normalized coordinates.
+ */
+function roundedSquareAlpha(u, v, radiusNorm, pixelStep) {
+  const half = 0.5 - radiusNorm;
+  const dx = Math.abs(u - 0.5) - half;
+  const dy = Math.abs(v - 0.5) - half;
+  const outside = Math.hypot(Math.max(dx, 0), Math.max(dy, 0));
+  const inside = Math.min(Math.max(dx, dy), 0);
+  const dist = outside + inside - radiusNorm;
+  const aa = Math.max(0.002, pixelStep * 0.75);
+  return Math.max(0, Math.min(1, (-dist + aa) / (2 * aa)));
+}
+
+function renderIconPng(size, { scale = 0.82, roundedBadge = false } = {}) {
   const rgba = Buffer.alloc(size * size * 4);
   const bgR = 0x0a;
   const bgG = 0x0a;
   const bgB = 0x0c;
 
+  const pixelStepInViewBox = (24.0 / scale) / size;
+  const pixelStepNorm = 1.0 / size;
+
   // 2x2 supersampling for crisp edges at every density
   const offsets = [0.25, 0.75];
   for (let y = 0; y < size; y += 1) {
     for (let x = 0; x < size; x += 1) {
-      let acc = 0;
+      let strokeAcc = 0;
+      let bgAlphaAcc = 0;
       for (const oy of offsets) {
         for (const ox of offsets) {
-          const nx = ((x + ox) / size) * 24.0;
-          const ny = ((y + oy) / size) * 24.0;
-          acc += qavahMarkAlpha(nx, ny);
+          const u = (x + ox) / size;
+          const v = (y + oy) / size;
+          // Optically center the 24x24 QavahLogoMark glyph
+          const nx = 11.75 + ((u - 0.5) / scale) * 24.0;
+          const ny = 11.75 + ((v - 0.5) / scale) * 24.0;
+          strokeAcc += qavahMarkAlpha(nx, ny, pixelStepInViewBox);
+          bgAlphaAcc += roundedBadge
+            ? roundedSquareAlpha(u, v, 0.25, pixelStepNorm)
+            : 1.0;
         }
       }
-      const alpha = acc / 4.0;
+      const strokeAlpha = strokeAcc / 4.0;
+      const bgAlpha = bgAlphaAcc / 4.0;
       const idx = (y * size + x) * 4;
-      rgba[idx] = Math.round(bgR + (255 - bgR) * alpha);
-      rgba[idx + 1] = Math.round(bgG + (255 - bgG) * alpha);
-      rgba[idx + 2] = Math.round(bgB + (255 - bgB) * alpha);
-      rgba[idx + 3] = 255;
+      rgba[idx] = Math.round(bgR + (255 - bgR) * strokeAlpha);
+      rgba[idx + 1] = Math.round(bgG + (255 - bgG) * strokeAlpha);
+      rgba[idx + 2] = Math.round(bgB + (255 - bgB) * strokeAlpha);
+      rgba[idx + 3] = Math.round(255 * bgAlpha);
     }
   }
   return encodePngRgba(size, size, rgba);
 }
 
 const targets = [
-  { rel: 'apps/mobile/android/app/src/main/res/mipmap-mdpi/ic_launcher.png', size: 48 },
-  { rel: 'apps/mobile/android/app/src/main/res/mipmap-hdpi/ic_launcher.png', size: 72 },
-  { rel: 'apps/mobile/android/app/src/main/res/mipmap-xhdpi/ic_launcher.png', size: 96 },
-  { rel: 'apps/mobile/android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png', size: 144 },
-  { rel: 'apps/mobile/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png', size: 192 },
-  { rel: 'apps/mobile/assets/branding/qavah_play_icon_512.png', size: 512 },
+  { rel: 'apps/mobile/android/app/src/main/res/mipmap-mdpi/ic_launcher.png', size: 48, scale: 0.84 },
+  { rel: 'apps/mobile/android/app/src/main/res/mipmap-hdpi/ic_launcher.png', size: 72, scale: 0.84 },
+  { rel: 'apps/mobile/android/app/src/main/res/mipmap-xhdpi/ic_launcher.png', size: 96, scale: 0.84 },
+  { rel: 'apps/mobile/android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png', size: 144, scale: 0.84 },
+  { rel: 'apps/mobile/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png', size: 192, scale: 0.84 },
+  { rel: 'apps/mobile/assets/branding/qavah_play_icon_512.png', size: 512, scale: 0.80 },
+  { rel: 'apps/admin/web/favicon.png', size: 64, scale: 0.82, roundedBadge: true },
+  { rel: 'apps/admin/web/icons/Icon-192.png', size: 192, scale: 0.82, roundedBadge: true },
+  { rel: 'apps/admin/web/icons/Icon-512.png', size: 512, scale: 0.82, roundedBadge: true },
+  { rel: 'apps/admin/web/icons/Icon-maskable-192.png', size: 192, scale: 0.74 },
+  { rel: 'apps/admin/web/icons/Icon-maskable-512.png', size: 512, scale: 0.74 },
 ];
 
 for (const t of targets) {
   const fullPath = resolve(repoRoot, t.rel);
   mkdirSync(dirname(fullPath), { recursive: true });
-  const png = renderIconPng(t.size);
+  const png = renderIconPng(t.size, t);
   writeFileSync(fullPath, png);
   console.log(`Generated ${t.rel} (${t.size}x${t.size}, ${png.length} bytes)`);
 }

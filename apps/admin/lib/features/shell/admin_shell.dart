@@ -6,6 +6,7 @@ import 'package:qavah_core/qavah_core.dart';
 import '../../app/admin_providers.dart';
 import '../../core/firebase/admin_firebase.dart';
 import '../../core/theme/admin_theme.dart';
+import '../../core/widgets/qavah_admin_logo_mark.dart';
 
 class _AdminNavItem {
   const _AdminNavItem({
@@ -88,6 +89,12 @@ class AdminShell extends ConsumerWidget {
             ),
             title: Row(
               children: [
+                const QavahAdminLogoMark(
+                  size: 32,
+                  iconSize: 18,
+                  borderRadius: 9,
+                ),
+                const SizedBox(width: 10),
                 Text('Qavah', style: theme.textTheme.headlineMedium),
                 const SizedBox(width: 10),
                 const AdminMonochromeBadge(label: 'ADMIN'),

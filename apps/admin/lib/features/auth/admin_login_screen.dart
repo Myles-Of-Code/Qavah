@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/admin_providers.dart';
 import '../../core/firebase/admin_firebase.dart';
 import '../../core/theme/admin_theme.dart';
+import '../../core/widgets/qavah_admin_logo_mark.dart';
 
 class AdminLoginScreen extends ConsumerStatefulWidget {
   const AdminLoginScreen({super.key});
@@ -99,7 +100,18 @@ class _AdminLoginScreenState extends ConsumerState<AdminLoginScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text('Qavah', style: theme.textTheme.displaySmall),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const QavahAdminLogoMark(
+                              size: 44,
+                              iconSize: 24,
+                              borderRadius: 12,
+                            ),
+                            const SizedBox(width: 12),
+                            Text('Qavah', style: theme.textTheme.displaySmall),
+                          ],
+                        ),
                         const AdminMonochromeBadge(
                           label: AdminFirebaseBootstrap.useEmulator
                               ? 'EMULATOR'

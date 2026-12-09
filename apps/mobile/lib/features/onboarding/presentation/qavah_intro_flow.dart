@@ -14,6 +14,7 @@ import 'package:qavah_mobile/core/theme/qavah_tokens.dart';
 import 'package:qavah_mobile/core/theme/qavah_typography.dart';
 import 'package:qavah_mobile/core/widgets/qavah_card.dart';
 import 'package:qavah_mobile/core/widgets/qavah_pill_button.dart';
+import 'package:qavah_mobile/widgets/qavah_logo_mark.dart';
 
 /// Controls whether the launch logo intro & first-run welcome walkthrough run.
 ///
@@ -198,17 +199,22 @@ class _QavahLogoIntroScreenState extends State<QavahLogoIntroScreen>
   @override
   Widget build(BuildContext context) {
     final colors = QavahColors.of(context);
+    final colorScheme = Theme.of(context).colorScheme;
+    final badgeScale = CurvedAnimation(
+      parent: _controller,
+      curve: const Interval(0.0, 0.36, curve: Curves.easeOutBack),
+    );
     final ringAnim = CurvedAnimation(
       parent: _controller,
-      curve: const Interval(0.0, 0.58, curve: Curves.easeOutCubic),
+      curve: const Interval(0.08, 0.60, curve: Curves.easeOutCubic),
     );
     final tailAnim = CurvedAnimation(
       parent: _controller,
-      curve: const Interval(0.42, 0.78, curve: Curves.easeOutCubic),
+      curve: const Interval(0.42, 0.84, curve: Curves.easeOutCubic),
     );
     final haloAnim = CurvedAnimation(
       parent: _controller,
-      curve: const Interval(0.25, 0.90, curve: Curves.easeOut),
+      curve: const Interval(0.22, 0.92, curve: Curves.easeOut),
     );
     final textFade = CurvedAnimation(
       parent: _controller,
@@ -225,20 +231,45 @@ class _QavahLogoIntroScreenState extends State<QavahLogoIntroScreen>
             child: AnimatedBuilder(
               animation: _controller,
               builder: (context, _) {
+                final scale = 0.86 + (0.14 * badgeScale.value);
                 return Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     SizedBox(
-                      width: 156,
-                      height: 156,
-                      child: CustomPaint(
-                        painter: _QavahAnimatedLogoPainter(
-                          ringProgress: ringAnim.value,
-                          tailProgress: tailAnim.value,
-                          haloProgress: haloAnim.value,
-                          inkColor: colors.onSurface,
-                          haloColor: colors.outlineVariant,
-                        ),
+                      width: 164,
+                      height: 164,
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          Positioned.fill(
+                            child: CustomPaint(
+                              painter: _QavahIntroHaloPainter(
+                                haloProgress: haloAnim.value,
+                                haloColor: colors.outlineVariant,
+                              ),
+                            ),
+                          ),
+                          Transform.scale(
+                            scale: scale,
+                            child: Container(
+                              width: 108,
+                              height: 108,
+                              decoration: BoxDecoration(
+                                color: colorScheme.primary,
+                                borderRadius: BorderRadius.circular(27),
+                              ),
+                              alignment: Alignment.center,
+                              child: CustomPaint(
+                                size: const Size.square(60),
+                                painter: QavahLogoMarkPainter(
+                                  strokeColor: colorScheme.onPrimary,
+                                  circleProgress: ringAnim.value,
+                                  tailProgress: tailAnim.value,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                     const SizedBox(height: QavahSpacing.gutterLg),
@@ -279,74 +310,37 @@ class _QavahLogoIntroScreenState extends State<QavahLogoIntroScreen>
   }
 }
 
-class _QavahAnimatedLogoPainter extends CustomPainter {
-  const _QavahAnimatedLogoPainter({
-    required this.ringProgress,
-    required this.tailProgress,
+class _QavahIntroHaloPainter extends CustomPainter {
+  const _QavahIntroHaloPainter({
     required this.haloProgress,
-    required this.inkColor,
     required this.haloColor,
   });
 
-  final double ringProgress;
-  final double tailProgress;
   final double haloProgress;
-  final Color inkColor;
   final Color haloColor;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width * 0.48, size.height * 0.45);
-    final radius = size.width * 0.27;
-
-    // Quiet expanding monochrome editorial halo
-    if (haloProgress > 0) {
-      final haloPaint = Paint()
-        ..color = haloColor.withValues(alpha: (1 - haloProgress * 0.65) * 0.55)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.2;
-      canvas.drawCircle(
-        center,
-        radius * (1.18 + haloProgress * 0.42),
-        haloPaint,
-      );
-    }
-
-    // Qavah circular arc drawn smoothly clockwise
-    final strokePaint = Paint()
-      ..color = inkColor
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 6.5
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-
-    final rect = Rect.fromCircle(center: center, radius: radius);
-    canvas.drawArc(
-      rect,
-      -math.pi * 0.65,
-      math.pi * 2 * ringProgress,
-      false,
-      strokePaint,
+    if (haloProgress <= 0) return;
+    final center = Offset(size.width / 2, size.height / 2);
+    final baseExtent = 108.0 + haloProgress * 44.0;
+    final rect = Rect.fromCenter(
+      center: center,
+      width: baseExtent,
+      height: baseExtent,
     );
-
-    // Diagonal cord tail extending smoothly down-right
-    if (tailProgress > 0) {
-      final start = Offset(
-        center.dx + radius * 0.30,
-        center.dy + radius * 0.45,
-      );
-      final end = Offset(center.dx + radius * 1.15, center.dy + radius * 1.28);
-      final currentEnd = Offset.lerp(start, end, tailProgress)!;
-      canvas.drawLine(start, currentEnd, strokePaint);
-    }
+    final radius = Radius.circular(27.0 + haloProgress * 12.0);
+    final haloPaint = Paint()
+      ..color = haloColor.withValues(alpha: (1 - haloProgress * 0.7) * 0.55)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.25;
+    canvas.drawRRect(RRect.fromRectAndRadius(rect, radius), haloPaint);
   }
 
   @override
-  bool shouldRepaint(covariant _QavahAnimatedLogoPainter oldDelegate) {
-    return oldDelegate.ringProgress != ringProgress ||
-        oldDelegate.tailProgress != tailProgress ||
-        oldDelegate.haloProgress != haloProgress ||
-        oldDelegate.inkColor != inkColor;
+  bool shouldRepaint(covariant _QavahIntroHaloPainter oldDelegate) {
+    return oldDelegate.haloProgress != haloProgress ||
+        oldDelegate.haloColor != haloColor;
   }
 }
 
@@ -498,13 +492,24 @@ class _QavahWelcomeWalkthroughScreenState
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        'QAVAH',
-                        style: QavahTypography.labelSm.copyWith(
-                          color: colors.onSurface,
-                          letterSpacing: 3.0,
-                          fontWeight: FontWeight.w700,
-                        ),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const QavahLogoMark(
+                            size: 28,
+                            iconSize: 16,
+                            borderRadius: 8,
+                          ),
+                          const SizedBox(width: 10),
+                          Text(
+                            'QAVAH',
+                            style: QavahTypography.labelSm.copyWith(
+                              color: colors.onSurface,
+                              letterSpacing: 3.0,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
                       ),
                       TextButton(
                         key: const Key('welcome_skip_button'),
