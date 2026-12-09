@@ -24,6 +24,10 @@ import kotlinx.coroutines.launch
  */
 class MainActivity : FlutterFragmentActivity() {
 
+    companion object {
+        const val EXTRA_QAVAH_ROUTE = "qavah_route"
+    }
+
     private var pendingDeepLinkRoute: String? = null
     private var systemChannel: MethodChannel? = null
 
@@ -161,6 +165,10 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     private fun extractRoute(intent: Intent?): String? {
+        val extraRoute = intent?.getStringExtra(EXTRA_QAVAH_ROUTE)
+        if (!extraRoute.isNullOrBlank() && extraRoute.startsWith("/")) {
+            return extraRoute
+        }
         val data = intent?.data ?: return null
         if (data.scheme != "qavah") return null
         return when (data.host) {

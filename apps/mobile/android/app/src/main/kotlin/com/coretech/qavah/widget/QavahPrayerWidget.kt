@@ -2,7 +2,6 @@ package com.coretech.qavah.widget
 
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -51,9 +50,15 @@ class QavahPrayerWidget : GlanceAppWidget() {
         )
         val nowMs = System.currentTimeMillis()
         val launchIntent = Intent(context, MainActivity::class.java).apply {
-            action = Intent.ACTION_VIEW
-            data = Uri.parse(if (snapshot.isSignedIn) "qavah://prayer" else "qavah://home")
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            action = Intent.ACTION_MAIN
+            addCategory(Intent.CATEGORY_LAUNCHER)
+            putExtra(
+                MainActivity.EXTRA_QAVAH_ROUTE,
+                if (snapshot.isSignedIn) "/prayer" else "/home",
+            )
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                Intent.FLAG_ACTIVITY_SINGLE_TOP
         }
 
         provideContent {

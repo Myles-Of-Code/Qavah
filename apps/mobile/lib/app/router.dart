@@ -60,6 +60,20 @@ final qavahRouterProvider = Provider<GoRouter>((ref) {
   final router = GoRouter(
     initialLocation: QavahRoutes.home,
     refreshListenable: refreshListenable,
+    onException: (context, state, router) {
+      final raw = state.uri.toString().toLowerCase();
+      if (raw.contains('prayer')) {
+        router.go(QavahRoutes.prayer);
+      } else if (raw.contains('bible')) {
+        router.go(QavahRoutes.bible);
+      } else if (raw.contains('journal')) {
+        router.go(QavahRoutes.journal);
+      } else if (raw.contains('notifications')) {
+        router.go(QavahRoutes.notifications);
+      } else {
+        router.go(QavahRoutes.home);
+      }
+    },
     redirect: (context, state) {
       final isLoggingIn = state.matchedLocation == QavahRoutes.login;
       final isAuthenticated =

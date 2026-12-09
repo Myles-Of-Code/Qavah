@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -271,16 +272,17 @@ class _MoodWordScreenState extends ConsumerState<MoodWordScreen> {
 
                               const SizedBox(height: QavahSpacing.gutterLg),
 
-                              // Restrained Tactile 1–10 Intensity Dial
+                              // Tactile Rotary 1–10 Intensity Dial
                               QavahCard(
                                 child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
                                   children: [
                                     Row(
                                       children: [
                                         Expanded(
                                           child: Text(
-                                            'INTENSITY',
+                                            'INTENSITY DIAL',
                                             style: QavahTypography.labelSm
                                                 .copyWith(
                                                   color:
@@ -306,81 +308,43 @@ class _MoodWordScreenState extends ConsumerState<MoodWordScreen> {
                                     const SizedBox(
                                       height: QavahSpacing.gutterSm,
                                     ),
-                                    Row(
-                                      children: [
-                                        for (var n = 1; n <= 10; n++)
-                                          Expanded(
-                                            child: Padding(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                    horizontal: 1.5,
-                                                  ),
-                                              child: GestureDetector(
-                                                key: Key('intensity_dial_$n'),
-                                                onTap: () {
-                                                  setState(() {
-                                                    _intensity = n;
-                                                    _resolved =
-                                                        _buildSyncLayer1(
-                                                          bibleRepo,
-                                                          _selectedMood,
-                                                          n,
-                                                        );
-                                                  });
-                                                  unawaited(
-                                                    QavahHaptics.selection(
-                                                      enabled: ref.read(
-                                                        hapticsEnabledProvider,
-                                                      ),
-                                                    ),
-                                                  );
-                                                  unawaited(
-                                                    _refreshWord(bibleRepo),
-                                                  );
-                                                },
-                                                child: AnimatedContainer(
-                                                  duration:
-                                                      QavahMotion.stateChange,
-                                                  height: 36,
-                                                  alignment: Alignment.center,
-                                                  decoration: BoxDecoration(
-                                                    color: n == _intensity
-                                                        ? colors.primary
-                                                        : (n < _intensity
-                                                              ? colors
-                                                                    .surfaceContainerHigh
-                                                              : colors
-                                                                    .surfaceContainer),
-                                                    borderRadius:
-                                                        BorderRadius.circular(
-                                                          QavahRadii.sm,
-                                                        ),
-                                                  ),
-                                                  child: Text(
-                                                    '$n',
-                                                    style: QavahTypography.tabular(
-                                                      QavahTypography.labelSm
-                                                          .copyWith(
-                                                            color:
-                                                                n == _intensity
-                                                                ? colors
-                                                                      .onPrimary
-                                                                : colors
-                                                                      .onSurface,
-                                                            fontWeight:
-                                                                n == _intensity
-                                                                ? FontWeight
-                                                                      .w700
-                                                                : FontWeight
-                                                                      .w500,
-                                                          ),
-                                                    ),
-                                                  ),
-                                                ),
+                                    Center(
+                                      child: _MoodRotaryDial(
+                                        value: _intensity,
+                                        bandLabel:
+                                            MoodWordCatalog.intensityBandLabel(
+                                              _intensity,
+                                            ),
+                                        onChanged: (n) {
+                                          if (n == _intensity) return;
+                                          setState(() {
+                                            _intensity = n;
+                                            _resolved = _buildSyncLayer1(
+                                              bibleRepo,
+                                              _selectedMood,
+                                              n,
+                                            );
+                                          });
+                                          unawaited(
+                                            QavahHaptics.selection(
+                                              enabled: ref.read(
+                                                hapticsEnabledProvider,
                                               ),
                                             ),
-                                          ),
-                                      ],
+                                          );
+                                          unawaited(_refreshWord(bibleRepo));
+                                        },
+                                      ),
+                                    ),
+                                    const SizedBox(
+                                      height: QavahSpacing.gutterXs,
+                                    ),
+                                    Text(
+                                      'Drag the dial or tap 1–10',
+                                      textAlign: TextAlign.center,
+                                      style: QavahTypography.labelSm.copyWith(
+                                        color: colors.onSurfaceVariant,
+                                      ),
                                     ),
                                   ],
                                 ),
@@ -679,5 +643,298 @@ class _MoodWordScreenState extends ConsumerState<MoodWordScreen> {
       encouragementText: rec.pastoralNote,
       usedAiEncouragement: false,
     );
+  }
+}
+
+/// Interactive Monochrome Editorial rotary dial spanning 1–10 over a 270° arc.
+///
+/// Users can smoothly drag the knob around the ring or tap any 1–10 stop.
+class _MoodRotaryDial extends StatelessWidget {
+  const _MoodRotaryDial({
+    required this.value,
+    required this.bandLabel,
+    required this.onChanged,
+  });
+
+  final int value;
+  final String bandLabel;
+  final ValueChanged<int> onChanged;
+
+  // 270° sweep starting at 135° (bottom-left) clockwise around top to 45° (bottom-right)
+  static const double _startAngle = 3 * math.pi / 4; // 135°
+  static const double _sweepAngle = 3 * math.pi / 2; // 270°
+  static const double _dialSize = 236;
+
+  static double _angleForStep(int step) {
+    final t = (step.clamp(1, 10) - 1) / 9.0;
+    return _startAngle + _sweepAngle * t;
+  }
+
+  void _updateFromLocalPosition(Offset localPosition) {
+    const center = Offset(_dialSize / 2, _dialSize / 2);
+    final dx = localPosition.dx - center.dx;
+    final dy = localPosition.dy - center.dy;
+    // Ignore tiny center taps so only radial drag/taps move the dial
+    if (dx * dx + dy * dy < 20 * 20) return;
+
+    var angle = math.atan2(dy, dx);
+    if (angle < 0) angle += math.pi * 2;
+
+    // Normalize relative to _startAngle (135°)
+    var relative = angle - _startAngle;
+    if (relative < 0) relative += math.pi * 2;
+
+    // In the bottom 90° dead zone (270°..360°), snap to nearest end (1 or 10)
+    if (relative > _sweepAngle) {
+      final deadZoneMid = _sweepAngle + (math.pi * 2 - _sweepAngle) / 2;
+      onChanged(relative < deadZoneMid ? 10 : 1);
+      return;
+    }
+
+    final step = ((relative / _sweepAngle) * 9.0).round().clamp(0, 9) + 1;
+    onChanged(step);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = QavahColors.of(context);
+    const center = _dialSize / 2;
+    const labelRadius = 99.0;
+    const trackRadius = 74.0;
+
+    return SizedBox(
+      key: const Key('mood_rotary_dial'),
+      width: _dialSize,
+      height: _dialSize,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onPanStart: (d) => _updateFromLocalPosition(d.localPosition),
+        onPanUpdate: (d) => _updateFromLocalPosition(d.localPosition),
+        onTapDown: (d) => _updateFromLocalPosition(d.localPosition),
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            CustomPaint(
+              size: const Size(_dialSize, _dialSize),
+              painter: _MoodRotaryDialPainter(
+                value: value,
+                trackRadius: trackRadius,
+                trackColor: colors.surfaceContainerHighest,
+                activeColor: colors.primary,
+                thumbFillColor: colors.primary,
+                thumbBorderColor: colors.background,
+                tickColor: colors.outlineVariant,
+              ),
+            ),
+            // 10 tappable numbered stops positioned around the outer ring
+            for (var n = 1; n <= 10; n++)
+              Positioned(
+                left: center + math.cos(_angleForStep(n)) * labelRadius - 14,
+                top: center + math.sin(_angleForStep(n)) * labelRadius - 14,
+                width: 28,
+                height: 28,
+                child: GestureDetector(
+                  key: Key('intensity_dial_$n'),
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => onChanged(n),
+                  child: Center(
+                    child: AnimatedDefaultTextStyle(
+                      duration: QavahMotion.stateChange,
+                      style: QavahTypography.tabular(
+                        QavahTypography.labelSm.copyWith(
+                          color: n == value
+                              ? colors.onSurface
+                              : colors.onSurfaceVariant,
+                          fontWeight: n == value
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                          fontSize: n == value ? 13 : 11,
+                        ),
+                      ),
+                      child: Text('$n'),
+                    ),
+                  ),
+                ),
+              ),
+            // Center monochrome numeric readout + quick -/+ steppers
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  '$value',
+                  style: QavahTypography.tabular(
+                    QavahTypography.displayLgMobile.copyWith(
+                      color: colors.onSurface,
+                      fontSize: 36,
+                      height: 1.0,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  bandLabel.toUpperCase(),
+                  style: QavahTypography.labelSm.copyWith(
+                    color: colors.onSurfaceVariant,
+                    letterSpacing: 1.0,
+                  ),
+                ),
+              ],
+            ),
+            // Bottom-center - / + fine adjustment buttons inside the open arc
+            Positioned(
+              bottom: 6,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _DialStepButton(
+                    icon: Icons.remove,
+                    tooltip: 'Decrease intensity',
+                    onTap: value > 1 ? () => onChanged(value - 1) : null,
+                  ),
+                  const SizedBox(width: 20),
+                  _DialStepButton(
+                    icon: Icons.add,
+                    tooltip: 'Increase intensity',
+                    onTap: value < 10 ? () => onChanged(value + 1) : null,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DialStepButton extends StatelessWidget {
+  const _DialStepButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = QavahColors.of(context);
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: colors.surfaceContainer,
+        shape: CircleBorder(side: BorderSide(color: colors.outlineVariant)),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: SizedBox(
+            width: 30,
+            height: 30,
+            child: Icon(
+              icon,
+              size: 16,
+              color: onTap == null ? colors.outlineVariant : colors.onSurface,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MoodRotaryDialPainter extends CustomPainter {
+  const _MoodRotaryDialPainter({
+    required this.value,
+    required this.trackRadius,
+    required this.trackColor,
+    required this.activeColor,
+    required this.thumbFillColor,
+    required this.thumbBorderColor,
+    required this.tickColor,
+  });
+
+  final int value;
+  final double trackRadius;
+  final Color trackColor;
+  final Color activeColor;
+  final Color thumbFillColor;
+  final Color thumbBorderColor;
+  final Color tickColor;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final rect = Rect.fromCircle(center: center, radius: trackRadius);
+
+    // Background monochrome arc track
+    final trackPaint = Paint()
+      ..color = trackColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 10
+      ..strokeCap = StrokeCap.round;
+    canvas.drawArc(
+      rect,
+      _MoodRotaryDial._startAngle,
+      _MoodRotaryDial._sweepAngle,
+      false,
+      trackPaint,
+    );
+
+    // Active filled progress arc from 1 to current value
+    final progressFraction = (value.clamp(1, 10) - 1) / 9.0;
+    final activeSweep = math.max(
+      0.01,
+      _MoodRotaryDial._sweepAngle * progressFraction,
+    );
+    final activePaint = Paint()
+      ..color = activeColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 10
+      ..strokeCap = StrokeCap.round;
+    canvas.drawArc(
+      rect,
+      _MoodRotaryDial._startAngle,
+      activeSweep,
+      false,
+      activePaint,
+    );
+
+    // Subtle radial tick marks for steps 1..10
+    final tickPaint = Paint()
+      ..color = tickColor
+      ..strokeWidth = 1.5
+      ..strokeCap = StrokeCap.round;
+    for (var n = 1; n <= 10; n++) {
+      final angle = _MoodRotaryDial._angleForStep(n);
+      final inner = Offset(
+        center.dx + math.cos(angle) * (trackRadius - 12),
+        center.dy + math.sin(angle) * (trackRadius - 12),
+      );
+      final outer = Offset(
+        center.dx + math.cos(angle) * (trackRadius - 7),
+        center.dy + math.sin(angle) * (trackRadius - 7),
+      );
+      canvas.drawLine(inner, outer, tickPaint);
+    }
+
+    // Draggable monochrome thumb knob
+    final thumbAngle = _MoodRotaryDial._angleForStep(value);
+    final thumbCenter = Offset(
+      center.dx + math.cos(thumbAngle) * trackRadius,
+      center.dy + math.sin(thumbAngle) * trackRadius,
+    );
+
+    canvas.drawCircle(thumbCenter, 13, Paint()..color = thumbBorderColor);
+    canvas.drawCircle(thumbCenter, 10, Paint()..color = thumbFillColor);
+    canvas.drawCircle(thumbCenter, 3, Paint()..color = thumbBorderColor);
+  }
+
+  @override
+  bool shouldRepaint(covariant _MoodRotaryDialPainter oldDelegate) {
+    return oldDelegate.value != value ||
+        oldDelegate.activeColor != activeColor ||
+        oldDelegate.trackColor != trackColor;
   }
 }
