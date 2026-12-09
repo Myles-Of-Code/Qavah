@@ -64,6 +64,20 @@ class QavahPermissionService {
     return _mapStatus(await Permission.calendarFullAccess.request());
   }
 
+  Future<QavahPermissionOutcome> checkContacts() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
+      return QavahPermissionOutcome.denied;
+    }
+    return _mapStatus(await Permission.contacts.status);
+  }
+
+  Future<QavahPermissionOutcome> requestContacts() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
+      return QavahPermissionOutcome.denied;
+    }
+    return _mapStatus(await Permission.contacts.request());
+  }
+
   Future<bool> openAndroidAppSettings() => openAppSettings();
 
   /// Displays a calm monochrome explanation before invoking the Android OS

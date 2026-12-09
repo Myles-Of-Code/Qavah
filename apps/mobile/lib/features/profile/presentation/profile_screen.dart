@@ -101,118 +101,15 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     String currentName,
     String? currentDobIso,
   ) async {
-    final nameCtrl = TextEditingController(text: currentName);
-    DateTime? selectedDob = currentDobIso != null && currentDobIso.isNotEmpty
-        ? PrayerScheduleEngine.parseDateIso(currentDobIso)
-        : null;
-
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (sheetCtx) {
-        return StatefulBuilder(
-          builder: (sheetCtx, setSheetState) {
-            final colors = QavahColors.of(sheetCtx);
-            final bottomInset = MediaQuery.viewInsetsOf(sheetCtx).bottom;
-            return SingleChildScrollView(
-              padding: EdgeInsets.fromLTRB(
-                QavahSpacing.gutterXl,
-                QavahSpacing.gutterLg,
-                QavahSpacing.gutterXl,
-                QavahSpacing.gutterXl + bottomInset,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    'Edit profile',
-                    style: QavahTypography.headlineMd.copyWith(
-                      color: colors.onSurface,
-                    ),
-                  ),
-                  const SizedBox(height: QavahSpacing.gutterMd),
-                  TextField(
-                    controller: nameCtrl,
-                    textCapitalization: TextCapitalization.words,
-                    decoration: const InputDecoration(
-                      labelText: 'Display name',
-                    ),
-                  ),
-                  const SizedBox(height: QavahSpacing.gutterMd),
-                  Wrap(
-                    spacing: QavahSpacing.gutterSm,
-                    runSpacing: QavahSpacing.gutterSm,
-                    children: [
-                      QavahPillButton(
-                        label: selectedDob == null
-                            ? 'Set date of birth'
-                            : 'DOB: ${PrayerScheduleEngine.formatDateIso(selectedDob!)}',
-                        icon: Icons.cake_outlined,
-                        variant: QavahPillButtonVariant.secondary,
-                        compact: true,
-                        onPressed: () async {
-                          final now = DateTime.now();
-                          final picked = await showDatePicker(
-                            context: sheetCtx,
-                            initialDate:
-                                selectedDob ??
-                                DateTime(now.year - 25, now.month, now.day),
-                            firstDate: DateTime(1920, 1, 1),
-                            lastDate: now,
-                          );
-                          if (picked != null) {
-                            setSheetState(() => selectedDob = picked);
-                          }
-                        },
-                      ),
-                      if (selectedDob != null)
-                        TextButton(
-                          onPressed: () =>
-                              setSheetState(() => selectedDob = null),
-                          child: const Text('Clear DOB'),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: QavahSpacing.gutterLg),
-                  QavahPillButton(
-                    label: 'Save changes',
-                    expanded: true,
-                    onPressed: () async {
-                      final db = ref.read(qavahDatabaseProvider);
-                      final uid = ref.read(activeUserIdProvider);
-                      final authUser = ref.read(authUserProvider).value;
-                      final now = DateTime.now().toUtc().millisecondsSinceEpoch;
-                      final dobIso = selectedDob == null
-                          ? null
-                          : PrayerScheduleEngine.formatDateIso(selectedDob!);
-                      await db
-                          .into(db.userProfiles)
-                          .insertOnConflictUpdate(
-                            UserProfilesCompanion(
-                              id: Value(uid),
-                              userId: Value(uid),
-                              createdAt: Value(now),
-                              updatedAt: Value(now),
-                              displayName: Value(nameCtrl.text.trim()),
-                              email: Value(authUser?.email ?? ''),
-                              dateOfBirthIso: Value(dobIso),
-                              deletedAt: const Value(null),
-                            ),
-                          );
-                      if (sheetCtx.mounted) Navigator.of(sheetCtx).pop();
-                    },
-                  ),
-                ],
-              ),
-            );
-          },
-        );
-      },
+      builder: (sheetCtx) => _EditProfileSheet(
+        initialName: currentName,
+        initialDobIso: currentDobIso,
+      ),
     );
-
-    nameCtrl.dispose();
   }
 
   Future<void> _exportData() async {
@@ -580,6 +477,128 @@ class _MetricTile extends StatelessWidget {
             style: QavahTypography.labelSm.copyWith(
               color: colors.onSurfaceVariant,
             ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _EditProfileSheet extends ConsumerStatefulWidget {
+  const _EditProfileSheet({
+    required this.initialName,
+    required this.initialDobIso,
+  });
+
+  final String initialName;
+  final String? initialDobIso;
+
+  @override
+  ConsumerState<_EditProfileSheet> createState() => _EditProfileSheetState();
+}
+
+class _EditProfileSheetState extends ConsumerState<_EditProfileSheet> {
+  late final TextEditingController _nameCtrl = TextEditingController(
+    text: widget.initialName,
+  );
+  late DateTime? _selectedDob =
+      widget.initialDobIso != null && widget.initialDobIso!.isNotEmpty
+      ? PrayerScheduleEngine.parseDateIso(widget.initialDobIso!)
+      : null;
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = QavahColors.of(context);
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    return SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(
+        QavahSpacing.gutterXl,
+        QavahSpacing.gutterLg,
+        QavahSpacing.gutterXl,
+        QavahSpacing.gutterXl + bottomInset,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Edit profile',
+            style: QavahTypography.headlineMd.copyWith(color: colors.onSurface),
+          ),
+          const SizedBox(height: QavahSpacing.gutterMd),
+          TextField(
+            controller: _nameCtrl,
+            textCapitalization: TextCapitalization.words,
+            decoration: const InputDecoration(labelText: 'Display name'),
+          ),
+          const SizedBox(height: QavahSpacing.gutterMd),
+          Wrap(
+            spacing: QavahSpacing.gutterSm,
+            runSpacing: QavahSpacing.gutterSm,
+            children: [
+              QavahPillButton(
+                label: _selectedDob == null
+                    ? 'Set date of birth'
+                    : 'DOB: ${PrayerScheduleEngine.formatDateIso(_selectedDob!)}',
+                icon: Icons.cake_outlined,
+                variant: QavahPillButtonVariant.secondary,
+                compact: true,
+                onPressed: () async {
+                  final now = DateTime.now();
+                  final picked = await showDatePicker(
+                    context: context,
+                    initialDate:
+                        _selectedDob ??
+                        DateTime(now.year - 25, now.month, now.day),
+                    firstDate: DateTime(1920, 1, 1),
+                    lastDate: now,
+                  );
+                  if (picked != null && mounted) {
+                    setState(() => _selectedDob = picked);
+                  }
+                },
+              ),
+              if (_selectedDob != null)
+                TextButton(
+                  onPressed: () => setState(() => _selectedDob = null),
+                  child: const Text('Clear DOB'),
+                ),
+            ],
+          ),
+          const SizedBox(height: QavahSpacing.gutterLg),
+          QavahPillButton(
+            label: 'Save changes',
+            expanded: true,
+            onPressed: () async {
+              final db = ref.read(qavahDatabaseProvider);
+              final uid = ref.read(activeUserIdProvider);
+              final authUser = ref.read(authUserProvider).value;
+              final now = DateTime.now().toUtc().millisecondsSinceEpoch;
+              final dobIso = _selectedDob == null
+                  ? null
+                  : PrayerScheduleEngine.formatDateIso(_selectedDob!);
+              await db
+                  .into(db.userProfiles)
+                  .insertOnConflictUpdate(
+                    UserProfilesCompanion(
+                      id: Value(uid),
+                      userId: Value(uid),
+                      createdAt: Value(now),
+                      updatedAt: Value(now),
+                      displayName: Value(_nameCtrl.text.trim()),
+                      email: Value(authUser?.email ?? ''),
+                      dateOfBirthIso: Value(dobIso),
+                      deletedAt: const Value(null),
+                    ),
+                  );
+              if (context.mounted) Navigator.of(context).pop();
+            },
           ),
         ],
       ),

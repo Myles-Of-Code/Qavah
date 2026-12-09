@@ -19,7 +19,9 @@ import 'package:qavah_mobile/core/widgets/qavah_list_group.dart';
 import 'package:qavah_mobile/core/widgets/qavah_pill_button.dart';
 import 'package:qavah_mobile/core/widgets/qavah_state_views.dart';
 import 'package:qavah_mobile/features/bible/data/bible_repository.dart';
+import 'package:qavah_mobile/features/fasting/presentation/fasting_editor_sheet.dart';
 import 'package:qavah_mobile/features/prayer/data/prayer_repository.dart';
+import 'package:qavah_mobile/features/prayer/presentation/prayer_editor_sheet.dart';
 import 'package:qavah_mobile/features/profile/presentation/onboarding_card.dart';
 
 /// Home Dashboard matching `home/code.html` in the Qavah Monochrome Editorial
@@ -259,13 +261,41 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
                 const SizedBox(height: QavahSpacing.gutterLg),
 
+                // Prominent Quick Schedule Actions (Prayer & Fasting)
+                Wrap(
+                  spacing: QavahSpacing.gutterSm,
+                  runSpacing: QavahSpacing.gutterSm,
+                  children: [
+                    QavahPillButton(
+                      key: const Key('home_schedule_prayer_btn'),
+                      label: 'Schedule prayer',
+                      icon: Icons.alarm_add_outlined,
+                      compact: true,
+                      onPressed: () =>
+                          unawaited(showPrayerEditorSheet(context)),
+                    ),
+                    QavahPillButton(
+                      key: const Key('home_schedule_fast_btn'),
+                      label: 'Schedule fast',
+                      icon: Icons.hourglass_top_outlined,
+                      variant: QavahPillButtonVariant.secondary,
+                      compact: true,
+                      onPressed: () =>
+                          unawaited(showFastingEditorSheet(context)),
+                    ),
+                  ],
+                ),
+
+                const SizedBox(height: QavahSpacing.gutterLg),
+
                 // Next Prayer Action Card
                 _NextPrayerCard(
                   nextPrayer: nextPrayer,
                   prayers: prayers,
                   now: _now,
                   todayIso: todayIso,
-                  onCreateFirst: () => context.go(QavahRoutes.prayer),
+                  onCreateFirst: () =>
+                      unawaited(showPrayerEditorSheet(context)),
                   onStartPrayer: (prayer, isCompleted) => unawaited(
                     _openGuidedPrayerSheet(prayer, todayIso, isCompleted),
                   ),

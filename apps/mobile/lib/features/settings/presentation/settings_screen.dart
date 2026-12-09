@@ -20,6 +20,7 @@ import 'package:qavah_mobile/core/widgets/qavah_card.dart';
 import 'package:qavah_mobile/core/widgets/qavah_list_group.dart';
 import 'package:qavah_mobile/core/widgets/qavah_pill_button.dart';
 import 'package:qavah_mobile/core/widgets/qavah_segmented_tabs.dart';
+import 'package:qavah_mobile/features/onboarding/presentation/qavah_intro_flow.dart';
 import 'package:qavah_mobile/features/settings/presentation/legal_documents_sheet.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -1198,6 +1199,32 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                     QavahLegalDocumentType.supportAndDeletion,
                                   ),
                                 ),
+                              ),
+                              ListTile(
+                                key: const Key('settings_replay_intro_tile'),
+                                leading: Icon(
+                                  Icons.auto_awesome_outlined,
+                                  color: colors.onSurface,
+                                ),
+                                title: Text(
+                                  'Replay Qavah intro & permissions',
+                                  style: QavahTypography.titleMd.copyWith(
+                                    color: colors.onSurface,
+                                  ),
+                                ),
+                                subtitle: Text(
+                                  'Logo animation, meaning of Qavah & device permissions',
+                                  style: QavahTypography.bodyMd.copyWith(
+                                    color: colors.onSurfaceVariant,
+                                  ),
+                                ),
+                                trailing: Icon(
+                                  Icons.chevron_right,
+                                  color: colors.onSurfaceVariant,
+                                ),
+                                onTap: () => ref
+                                    .read(introReplayNonceProvider.notifier)
+                                    .replay(),
                               ),
                               ListTile(
                                 leading: Icon(

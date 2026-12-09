@@ -50,168 +50,33 @@ class _PrayerCircleScreenState extends ConsumerState<PrayerCircleScreen> {
   }
 
   Future<void> _openCreateCircleSheet() async {
-    final nameCtrl = TextEditingController();
-    final descCtrl = TextEditingController();
-    var visibility = 'private';
-
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSheetState) {
-          final colors = QavahColors.of(ctx);
-          final bottomInset = MediaQuery.viewInsetsOf(ctx).bottom;
-          return SingleChildScrollView(
-            padding: EdgeInsets.fromLTRB(
-              QavahSpacing.gutterXl,
-              QavahSpacing.gutterLg,
-              QavahSpacing.gutterXl,
-              QavahSpacing.gutterXl + bottomInset,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  'Create prayer circle',
-                  style: QavahTypography.headlineMd.copyWith(
-                    color: colors.onSurface,
-                  ),
-                ),
-                const SizedBox(height: QavahSpacing.gutterMd),
-                QavahSegmentedTabs(
-                  labels: const ['Private (Invite)', 'Public'],
-                  selectedIndex: visibility == 'public' ? 1 : 0,
-                  onSelected: (idx) => setSheetState(
-                    () => visibility = idx == 1 ? 'public' : 'private',
-                  ),
-                ),
-                const SizedBox(height: QavahSpacing.gutterMd),
-                TextField(
-                  controller: nameCtrl,
-                  textCapitalization: TextCapitalization.words,
-                  decoration: const InputDecoration(
-                    labelText: 'Circle name',
-                    hintText: 'e.g. Family Watch or Campus Fellowship',
-                  ),
-                ),
-                const SizedBox(height: QavahSpacing.gutterMd),
-                TextField(
-                  controller: descCtrl,
-                  maxLines: 2,
-                  textCapitalization: TextCapitalization.sentences,
-                  decoration: const InputDecoration(
-                    labelText: 'Purpose (optional)',
-                    hintText: 'Shared prayer rhythm and encouragement',
-                  ),
-                ),
-                const SizedBox(height: QavahSpacing.gutterLg),
-                QavahPillButton(
-                  label: 'Create circle',
-                  expanded: true,
-                  onPressed: () async {
-                    final name = nameCtrl.text.trim();
-                    if (name.length < 2) return;
-                    try {
-                      final newId = await ref
-                          .read(prayerCircleRepositoryProvider)
-                          .createCircle(
-                            name: name,
-                            description: descCtrl.text,
-                            visibility: visibility,
-                          );
-                      if (mounted && newId.isNotEmpty) {
-                        setState(() => _selectedCircleId = newId);
-                      }
-                      if (ctx.mounted) Navigator.of(ctx).pop();
-                      _showSnack('Created "$name".');
-                    } catch (e) {
-                      if (ctx.mounted) Navigator.of(ctx).pop();
-                      _showSnack('$e');
-                    }
-                  },
-                ),
-              ],
-            ),
-          );
-        },
-      ),
-    );
-    nameCtrl.dispose();
-    descCtrl.dispose();
+    final result =
+        await showModalBottomSheet<({String? circleId, String message})>(
+          context: context,
+          isScrollControlled: true,
+          useSafeArea: true,
+          builder: (_) => const _CreateCircleSheet(),
+        );
+    if (result == null || !mounted) return;
+    if (result.circleId != null && result.circleId!.isNotEmpty) {
+      setState(() => _selectedCircleId = result.circleId);
+    }
+    _showSnack(result.message);
   }
 
   Future<void> _openJoinInviteSheet() async {
-    final codeCtrl = TextEditingController();
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (ctx) {
-        final colors = QavahColors.of(ctx);
-        final bottomInset = MediaQuery.viewInsetsOf(ctx).bottom;
-        return Padding(
-          padding: EdgeInsets.fromLTRB(
-            QavahSpacing.gutterXl,
-            QavahSpacing.gutterLg,
-            QavahSpacing.gutterXl,
-            QavahSpacing.gutterXl + bottomInset,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                'Join private circle',
-                style: QavahTypography.headlineMd.copyWith(
-                  color: colors.onSurface,
-                ),
-              ),
-              const SizedBox(height: QavahSpacing.gutterXs),
-              Text(
-                'Enter the invite code shared by a circle member.',
-                style: QavahTypography.bodyMd.copyWith(
-                  color: colors.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(height: QavahSpacing.gutterMd),
-              TextField(
-                controller: codeCtrl,
-                textCapitalization: TextCapitalization.characters,
-                decoration: const InputDecoration(
-                  labelText: 'Invite code',
-                  hintText: 'QAV-XXXX-XXXX',
-                ),
-              ),
-              const SizedBox(height: QavahSpacing.gutterLg),
-              QavahPillButton(
-                label: 'Redeem invite',
-                expanded: true,
-                onPressed: () async {
-                  final code = codeCtrl.text.trim();
-                  if (code.length < 6) return;
-                  try {
-                    final cid = await ref
-                        .read(prayerCircleRepositoryProvider)
-                        .redeemInviteCode(code);
-                    if (mounted && cid.isNotEmpty) {
-                      setState(() => _selectedCircleId = cid);
-                    }
-                    if (ctx.mounted) Navigator.of(ctx).pop();
-                    _showSnack('Joined private prayer circle.');
-                  } catch (e) {
-                    if (ctx.mounted) Navigator.of(ctx).pop();
-                    _showSnack('$e');
-                  }
-                },
-              ),
-            ],
-          ),
+    final result =
+        await showModalBottomSheet<({String? circleId, String message})>(
+          context: context,
+          isScrollControlled: true,
+          useSafeArea: true,
+          builder: (_) => const _JoinInviteSheet(),
         );
-      },
-    );
-    codeCtrl.dispose();
+    if (result == null || !mounted) return;
+    if (result.circleId != null && result.circleId!.isNotEmpty) {
+      setState(() => _selectedCircleId = result.circleId);
+    }
+    _showSnack(result.message);
   }
 
   Future<void> _shareInviteCode(String circleId, String circleName) async {
@@ -793,6 +658,183 @@ class _PrayerRequestCard extends StatelessWidget {
                 : QavahPillButtonVariant.secondary,
             compact: true,
             onPressed: onTogglePrayed,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CreateCircleSheet extends ConsumerStatefulWidget {
+  const _CreateCircleSheet();
+
+  @override
+  ConsumerState<_CreateCircleSheet> createState() => _CreateCircleSheetState();
+}
+
+class _CreateCircleSheetState extends ConsumerState<_CreateCircleSheet> {
+  final _nameCtrl = TextEditingController();
+  final _descCtrl = TextEditingController();
+  String _visibility = 'private';
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _descCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = QavahColors.of(context);
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    return SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(
+        QavahSpacing.gutterXl,
+        QavahSpacing.gutterLg,
+        QavahSpacing.gutterXl,
+        QavahSpacing.gutterXl + bottomInset,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Create prayer circle',
+            style: QavahTypography.headlineMd.copyWith(color: colors.onSurface),
+          ),
+          const SizedBox(height: QavahSpacing.gutterMd),
+          QavahSegmentedTabs(
+            labels: const ['Private (Invite)', 'Public'],
+            selectedIndex: _visibility == 'public' ? 1 : 0,
+            onSelected: (idx) =>
+                setState(() => _visibility = idx == 1 ? 'public' : 'private'),
+          ),
+          const SizedBox(height: QavahSpacing.gutterMd),
+          TextField(
+            controller: _nameCtrl,
+            textCapitalization: TextCapitalization.words,
+            decoration: const InputDecoration(
+              labelText: 'Circle name',
+              hintText: 'e.g. Family Watch or Campus Fellowship',
+            ),
+          ),
+          const SizedBox(height: QavahSpacing.gutterMd),
+          TextField(
+            controller: _descCtrl,
+            maxLines: 2,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: const InputDecoration(
+              labelText: 'Purpose (optional)',
+              hintText: 'Shared prayer rhythm and encouragement',
+            ),
+          ),
+          const SizedBox(height: QavahSpacing.gutterLg),
+          QavahPillButton(
+            label: 'Create circle',
+            expanded: true,
+            onPressed: () async {
+              final name = _nameCtrl.text.trim();
+              if (name.length < 2) return;
+              try {
+                final newId = await ref
+                    .read(prayerCircleRepositoryProvider)
+                    .createCircle(
+                      name: name,
+                      description: _descCtrl.text,
+                      visibility: _visibility,
+                    );
+                if (context.mounted) {
+                  Navigator.of(context)
+                      .pop((circleId: newId, message: 'Created "$name".'));
+                }
+              } catch (e) {
+                if (context.mounted) {
+                  Navigator.of(context).pop((circleId: null, message: '$e'));
+                }
+              }
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _JoinInviteSheet extends ConsumerStatefulWidget {
+  const _JoinInviteSheet();
+
+  @override
+  ConsumerState<_JoinInviteSheet> createState() => _JoinInviteSheetState();
+}
+
+class _JoinInviteSheetState extends ConsumerState<_JoinInviteSheet> {
+  final _codeCtrl = TextEditingController();
+
+  @override
+  void dispose() {
+    _codeCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = QavahColors.of(context);
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        QavahSpacing.gutterXl,
+        QavahSpacing.gutterLg,
+        QavahSpacing.gutterXl,
+        QavahSpacing.gutterXl + bottomInset,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Join private circle',
+            style: QavahTypography.headlineMd.copyWith(color: colors.onSurface),
+          ),
+          const SizedBox(height: QavahSpacing.gutterXs),
+          Text(
+            'Enter the invite code shared by a circle member.',
+            style: QavahTypography.bodyMd.copyWith(
+              color: colors.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: QavahSpacing.gutterMd),
+          TextField(
+            controller: _codeCtrl,
+            textCapitalization: TextCapitalization.characters,
+            decoration: const InputDecoration(
+              labelText: 'Invite code',
+              hintText: 'QAV-XXXX-XXXX',
+            ),
+          ),
+          const SizedBox(height: QavahSpacing.gutterLg),
+          QavahPillButton(
+            label: 'Redeem invite',
+            expanded: true,
+            onPressed: () async {
+              final code = _codeCtrl.text.trim();
+              if (code.length < 6) return;
+              try {
+                final cid = await ref
+                    .read(prayerCircleRepositoryProvider)
+                    .redeemInviteCode(code);
+                if (context.mounted) {
+                  Navigator.of(context).pop((
+                    circleId: cid,
+                    message: 'Joined private prayer circle.',
+                  ));
+                }
+              } catch (e) {
+                if (context.mounted) {
+                  Navigator.of(context).pop((circleId: null, message: '$e'));
+                }
+              }
+            },
           ),
         ],
       ),

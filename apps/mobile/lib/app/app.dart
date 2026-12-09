@@ -10,6 +10,7 @@ import 'package:qavah_mobile/app/providers.dart';
 import 'package:qavah_mobile/app/router.dart';
 import 'package:qavah_mobile/core/native/notification_service.dart';
 import 'package:qavah_mobile/core/theme/qavah_theme.dart';
+import 'package:qavah_mobile/features/onboarding/presentation/qavah_intro_flow.dart';
 
 /// Root Qavah application widget using Riverpod, `go_router`, native Android
 /// notification/widget/deep-link hooks, biometric background re-locking, and
@@ -155,7 +156,9 @@ class _QavahAppState extends ConsumerState<QavahApp>
         );
         return MediaQuery(
           data: mediaQuery.copyWith(textScaler: clampedScaler),
-          child: child ?? const SizedBox.shrink(),
+          child: QavahLaunchExperienceHost(
+            child: child ?? const SizedBox.shrink(),
+          ),
         );
       },
     );

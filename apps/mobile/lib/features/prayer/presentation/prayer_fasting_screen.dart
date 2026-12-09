@@ -53,6 +53,28 @@ class _PrayerFastingScreenState extends ConsumerState<PrayerFastingScreen> {
             setState(() => _tabIndex = index);
           },
         ),
+        const SizedBox(height: QavahSpacing.gutterMd),
+        Wrap(
+          spacing: QavahSpacing.gutterSm,
+          runSpacing: QavahSpacing.gutterSm,
+          children: [
+            QavahPillButton(
+              key: const Key('pf_schedule_prayer_btn'),
+              label: 'Schedule prayer',
+              icon: Icons.alarm_add_outlined,
+              compact: true,
+              onPressed: () => showPrayerEditorSheet(context),
+            ),
+            QavahPillButton(
+              key: const Key('pf_schedule_fast_btn'),
+              label: 'Schedule fast',
+              icon: Icons.hourglass_top_outlined,
+              variant: QavahPillButtonVariant.secondary,
+              compact: true,
+              onPressed: () => showFastingEditorSheet(context),
+            ),
+          ],
+        ),
         const SizedBox(height: QavahSpacing.gutterLg),
         if (_tabIndex == 0) const _PrayerTabBody() else const _FastingTabBody(),
       ],
@@ -130,7 +152,7 @@ class _PrayerTabBody extends ConsumerWidget {
             const SizedBox(width: QavahSpacing.gutterSm),
             QavahPillButton(
               key: const Key('add_prayer_button'),
-              label: 'Add prayer',
+              label: 'Add',
               icon: Icons.add,
               compact: true,
               onPressed: () => showPrayerEditorSheet(context),
@@ -432,7 +454,7 @@ class _FastingTabBody extends ConsumerWidget {
             const SizedBox(width: QavahSpacing.gutterSm),
             QavahPillButton(
               key: const Key('new_fast_button'),
-              label: 'New fast',
+              label: 'New',
               icon: Icons.add,
               compact: true,
               onPressed: () => showFastingEditorSheet(context),
